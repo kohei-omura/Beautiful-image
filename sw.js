@@ -1,5 +1,5 @@
 // AI Image Enhancer Service Worker
-const CACHE = 'ai-enhancer-v1';
+const CACHE = 'ai-enhancer-v2';
 const SHELL = [
   './',
   './index.html',
@@ -28,20 +28,32 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // ページ遷移: ネット優先 → オフライン時はキャッシュ済みindex
+  // 正常な応答だけを保存する（404 やエラーを保存すると以後ずっと壊れたまま表示される）
+  const save = res => {
+    if (res && res.ok && res.type === 'basic') {
+      const copy = res.clone();
+      caches.open(CACHE).then(c => c.put(req, copy));
+    }
+    return res;
+  };
+
+  // ページ遷移: ネット優先 → オフライン時は同じページのキャッシュ → 無ければアプリ本体
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('./index.html')));
+    e.respondWith(
+      fetch(req).then(save).catch(() =>
+        caches.match(req).then(hit => hit || caches.match('./index.html')))
+    );
     return;
   }
 
-  // 同一オリジン静的: キャッシュ優先（Canvasモードは完全オフライン動作）
+  // 同一オリジン静的: キャッシュを即返しつつ裏で更新（stale-while-revalidate）
+  // 以前のキャッシュ優先だと、一度保存したCSSやアイコンが更新されなかった。
   if (url.origin === location.origin) {
     e.respondWith(
-      caches.match(req).then(hit => hit || fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(req, copy));
-        return res;
-      }).catch(() => hit))
+      caches.match(req).then(hit => {
+        const net = fetch(req).then(save).catch(() => hit || Response.error());
+        return hit || net;
+      })
     );
     return;
   }
@@ -51,10 +63,12 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       caches.match(req).then(hit => {
         const net = fetch(req).then(res => {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy));
+          if (res && (res.ok || res.type === 'opaque')) {
+            const copy = res.clone();
+            caches.open(CACHE).then(c => c.put(req, copy));
+          }
           return res;
-        }).catch(() => hit);
+        }).catch(() => hit || Response.error());
         return hit || net;
       })
     );
