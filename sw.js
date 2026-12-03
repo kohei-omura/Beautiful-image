@@ -1,5 +1,5 @@
 // AI Image Enhancer Service Worker
-const CACHE = 'ai-enhancer-v2';
+const CACHE = 'ai-enhancer-v3';
 const SHELL = [
   './',
   './index.html',
