@@ -19,11 +19,17 @@
     :root {
       --bg:#060a10;--surface:#0d1520;--surface2:#111d2e;--border:#1a2f4a;
       --accent:#00c8f8;--accent2:#6d28d9;--accent3:#00ff9d;
-      --text:#dde8f5;--muted:#4a6080;
+      --text:#dde8f5;--muted:#7f95b5;--line:#4a6080;--danger:#f87171;--warn:#f59e0b;
       --glow:0 0 28px rgba(0,200,248,.28);--glow3:0 0 20px rgba(0,255,157,.25);
+      --focus:0 0 0 3px rgba(0,200,248,.55);
+      --radius:12px;
+      color-scheme:dark;
     }
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    body{background:var(--bg);color:var(--text);font-family:'Noto Sans JP',sans-serif;min-height:100vh}
+    body{background:var(--bg);color:var(--text);font-family:'Noto Sans JP',sans-serif;min-height:100vh;
+      -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+    :focus-visible{outline:none;box-shadow:var(--focus)!important}
+    button{font:inherit}
     body::before{content:'';position:fixed;inset:0;
       background-image:linear-gradient(rgba(0,200,248,.025) 1px,transparent 1px),
         linear-gradient(90deg,rgba(0,200,248,.025) 1px,transparent 1px);
@@ -36,8 +42,8 @@
       background:linear-gradient(125deg,var(--accent) 30%,var(--accent3) 100%);
       -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
       filter:drop-shadow(0 0 14px rgba(0,200,248,.55))}
-    header p{margin-top:7px;color:var(--muted);font-size:.8rem;letter-spacing:.04em}
-    .badge{display:inline-block;margin-top:9px;padding:3px 13px;border-radius:20px;
+    header p{margin-top:7px;color:var(--muted);font-size:.8rem;letter-spacing:.04em;text-wrap:balance;word-break:auto-phrase}
+    .badge{display:inline-block;margin-top:9px;padding:3px 13px;border-radius:20px;max-width:100%;text-wrap:balance;
       border:1px solid var(--accent2);font-size:.65rem;color:#a78bfa;
       letter-spacing:.1em;text-transform:uppercase}
     main{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:28px 14px 60px}
@@ -51,12 +57,16 @@
     .upload-zone:hover::after,.upload-zone.drag-over::after{opacity:1}
     .upload-icon{font-size:2.8rem;margin-bottom:10px;display:block}
     .upload-zone h2{font-family:'Orbitron',monospace;font-size:.95rem;color:var(--accent);margin-bottom:7px}
-    .upload-zone p{font-size:.79rem;color:var(--muted)}
+    .upload-zone p{font-size:.79rem;color:var(--muted);text-wrap:balance;word-break:auto-phrase}
+    @media (pointer:coarse){.upload-zone .hint{display:none}}
+    .upload-zone .hint{margin-top:6px;font-size:.7rem;opacity:.85}
+    .upload-zone .hint kbd{font-family:inherit;padding:1px 6px;border:1px solid var(--border);border-radius:4px;background:var(--surface2)}
     #fileInput{display:none}
     .mode-tabs{display:flex;gap:8px;margin-top:18px}
     .mode-tab{flex:1;padding:10px 8px;border-radius:10px;border:1px solid var(--border);
       background:var(--surface);color:var(--muted);font-size:.78rem;text-align:center;
-      cursor:pointer;transition:all .2s;font-family:'Noto Sans JP',sans-serif}
+      cursor:pointer;transition:all .2s;font-family:'Noto Sans JP',sans-serif;line-height:1.5}
+    .mode-tab:hover:not(.active){border-color:var(--line);color:var(--text)}
     .mode-tab.active{border-color:var(--accent);color:var(--accent);
       background:rgba(0,200,248,.08);box-shadow:var(--glow)}
     .tab-title{font-family:'Orbitron',monospace;font-size:.72rem;font-weight:700;display:block;margin-bottom:3px}
@@ -73,13 +83,21 @@
       background:var(--border);border-radius:4px;outline:none}
     input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;
       border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);cursor:pointer}
-    .range-val{min-width:32px;text-align:right;font-size:.8rem;color:var(--accent3);font-family:monospace}
+    .range-val{min-width:32px;text-align:right;font-size:.8rem;color:var(--accent3);font-family:monospace;font-variant-numeric:tabular-nums}
+    input[type=range]::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);cursor:pointer}
     .btn-process{width:100%;margin-top:16px;padding:14px 24px;border:none;border-radius:11px;
       background:linear-gradient(125deg,var(--accent),var(--accent2));color:#fff;
       font-family:'Orbitron',monospace;font-size:.9rem;font-weight:700;letter-spacing:.08em;
       cursor:pointer;transition:all .3s;box-shadow:0 4px 22px rgba(0,200,248,.25)}
     .btn-process:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 34px rgba(0,200,248,.42)}
+    .btn-process:active:not(:disabled){transform:translateY(0) scale(.99)}
     .btn-process:disabled{opacity:.35;cursor:not-allowed;transform:none}
+    .btn-auto{background:linear-gradient(125deg,var(--accent3),var(--accent2))}
+    .btn-auto .sub{display:block;margin-top:3px;font-family:'Noto Sans JP',sans-serif;font-size:.68rem;font-weight:400;letter-spacing:.02em;opacity:.9}
+    .btn-link{background:none;border:none;color:var(--muted);font-size:.7rem;cursor:pointer;text-decoration:underline;padding:4px 2px;border-radius:4px}
+    .btn-link:hover{color:var(--text)}
+    .reset-row{text-align:right;margin-top:6px}
+    .is-busy .upload-zone{opacity:.55;pointer-events:none}
     .progress-wrap{margin-top:14px;display:none}
     .progress-wrap.show{display:block}
     .progress-bar-bg{height:5px;background:var(--border);border-radius:5px;overflow:hidden}
@@ -90,15 +108,16 @@
       font-family:'Orbitron',monospace;letter-spacing:.05em}
     .log{margin-top:11px;padding:10px 14px;background:var(--surface);
       border:1px solid var(--border);border-radius:9px;font-size:.76rem;
-      color:var(--muted);font-family:'SF Mono','Consolas',monospace;min-height:34px}
-    .log .success{color:var(--accent3)}.log .warn{color:#f59e0b}.log .err{color:#f87171}
+      color:var(--muted);font-family:'SF Mono','Consolas',monospace;min-height:34px;
+      line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    .log .success{color:var(--accent3)}.log .warn{color:var(--warn)}.log .err{color:var(--danger)}
     .result-section{display:none;margin-top:28px}
     .result-section.show{display:block}
     .result-section h3{font-family:'Orbitron',monospace;font-size:.84rem;
       color:var(--accent3);letter-spacing:.1em;margin-bottom:14px}
     .comparison-wrap{position:relative;border-radius:12px;overflow:hidden;
-      cursor:ew-resize;user-select:none;border:1px solid var(--border);background:#000;
-      touch-action:none}
+      cursor:ew-resize;user-select:none;border:1px solid var(--border);touch-action:none;
+      background:#000 repeating-conic-gradient(#1a2230 0 25%,#10161f 0 50%) 0 0/20px 20px}
     .comp-before{display:block;width:100%;max-height:65vh;object-fit:contain}
     .comp-after-clip{position:absolute;top:0;left:0;width:50%;height:100%;overflow:hidden}
     .comp-after-img{position:absolute;top:0;left:0;display:block;object-fit:contain}
@@ -116,7 +135,11 @@
     .label-after{right:10px;background:rgba(0,200,248,.13);color:var(--accent);border:1px solid var(--accent)}
     .info-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
     .info-chip{padding:5px 12px;border-radius:7px;border:1px solid var(--border);
-      font-size:.75rem;color:var(--muted);background:var(--surface)}
+      font-size:.75rem;color:var(--muted);background:var(--surface);font-variant-numeric:tabular-nums}
+    .learn-info{margin-top:10px;padding:9px 12px;border:1px dashed var(--border);border-radius:8px;
+      font-size:.7rem;color:var(--muted);line-height:1.8;font-variant-numeric:tabular-nums}
+    .dl-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+    .dl-row .btn-download{margin-top:0}
     .info-chip span{color:var(--accent3);font-weight:700}
     .btn-download{display:inline-flex;align-items:center;gap:7px;margin-top:14px;
       padding:11px 26px;border:1px solid var(--accent3);border-radius:9px;
@@ -124,7 +147,14 @@
       font-family:'Orbitron',monospace;font-size:.82rem;font-weight:700;
       text-decoration:none;cursor:pointer;transition:all .25s}
     .btn-download:hover{background:rgba(0,255,157,.16);box-shadow:var(--glow3);transform:translateY(-2px)}
-    @media(max-width:500px){.mode-tabs{flex-direction:column}}
+    @media(max-width:500px){
+      .mode-tabs{flex-direction:column}
+      .badge{font-size:.6rem;letter-spacing:.06em}
+      .dl-row .btn-download{flex:1;justify-content:center;padding:11px 12px}
+    }
+    @media (prefers-reduced-motion: reduce){
+      *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+    }
   </style>
 </head>
 <body>
@@ -134,27 +164,28 @@
   <span class="badge">Separable Lanczos-3 · Web Worker · Unsharp Mask</span>
 </header>
 <main>
-  <div class="upload-zone" id="uploadZone">
+  <div class="upload-zone" id="uploadZone" tabindex="0" role="button" aria-label="画像を選択（ドロップ・クリック・貼り付け）">
     <input type="file" id="fileInput" accept="image/*" />
     <span class="upload-icon">🖼️</span>
     <h2>画像をドロップ または クリックして選択</h2>
     <p>PNG / JPG / WEBP 対応　·　ファイルはローカル処理のみ（サーバー送信なし）</p>
+    <p class="hint">スクショは <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd> で貼り付けもOK</p>
   </div>
 
   <div class="mode-tabs">
-    <div class="mode-tab active" data-mode="canvas" id="tabCanvas" onclick="selectMode('canvas')">
+    <button type="button" class="mode-tab active" data-mode="canvas" id="tabCanvas" aria-pressed="true" onclick="selectMode('canvas')">
       <span class="tab-title">🎨 CANVAS MODE</span>
       <span class="tab-sub">高速・確実動作<br>Lanczos-3 + Unsharp Mask</span>
-    </div>
-    <div class="mode-tab" data-mode="ai" id="tabAI" onclick="selectMode('ai')">
+    </button>
+    <button type="button" class="mode-tab" data-mode="ai" id="tabAI" aria-pressed="false" onclick="selectMode('ai')">
       <span class="tab-title">🤖 AI MODE</span>
       <span class="tab-sub">ESRGAN超解像(×2/3/4)<br>低速・高精度・要ネット</span>
-    </div>
+    </button>
   </div>
 
   <div class="settings-grid">
     <div class="setting-group">
-      <label>アップスケール倍率</label>
+      <label for="scaleSelect">アップスケール倍率</label>
       <select id="scaleSelect">
         <option value="2">× 2</option>
         <option value="3">× 3</option>
@@ -162,7 +193,7 @@
       </select>
     </div>
     <div class="setting-group">
-      <label>シャープ強度</label>
+      <label for="sharpAmt">シャープ強度</label>
       <div class="slider-setting">
         <input type="range" id="sharpAmt" min="0" max="5" step="0.5" value="1.5"
           oninput="document.getElementById('sharpVal').textContent=this.value" />
@@ -170,16 +201,16 @@
       </div>
     </div>
     <div class="setting-group">
-      <label>ノイズ除去</label>
+      <label for="denoiseSelect">ノイズ除去</label>
       <select id="denoiseSelect">
-        <option value="0">なし</option>
-        <option value="1" selected>弱</option>
+        <option value="0" selected>なし</option>
+        <option value="1">弱</option>
         <option value="2">中</option>
         <option value="3">強</option>
       </select>
     </div>
     <div class="setting-group">
-      <label>出力形式</label>
+      <label for="fmtSelect">出力形式</label>
       <select id="fmtSelect">
         <option value="image/png" selected>PNG（高品質）</option>
         <option value="image/jpeg">JPEG（軽量）</option>
@@ -188,21 +219,21 @@
     </div>
   </div>
 
-  <button class="btn-process" id="btnAuto" style="background:linear-gradient(125deg,var(--accent3),var(--accent2))" disabled>🪄 おまかせ画質（端末に最適化して自動実行）</button>
+  <button class="btn-process btn-auto" id="btnAuto" disabled>🪄 おまかせ画質<span class="sub">端末と画像サイズに合わせて自動で設定・実行</span></button>
   <button class="btn-process" id="btnProcess" disabled>🚀 高画質化 START（手動設定）</button>
-  <div style="text-align:right;margin-top:6px">
-    <button id="btnResetLearn" style="background:none;border:none;color:var(--muted);font-size:.7rem;cursor:pointer;text-decoration:underline">🧹 おまかせ学習をリセット</button>
+  <div class="reset-row">
+    <button type="button" class="btn-link" id="btnResetLearn">🧹 おまかせ学習をリセット</button>
   </div>
 
   <div class="progress-wrap" id="progressWrap">
-    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+    <div class="progress-bar-bg" role="progressbar" aria-labelledby="progressLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar"><div class="progress-bar-fill" id="progressFill"></div></div>
     <div class="progress-label" id="progressLabel">処理中...</div>
   </div>
-  <div class="log" id="log">画像を選択してください...</div>
+  <div class="log" id="log" role="status" aria-live="polite">画像を選択してください...</div>
 
   <div class="result-section" id="resultSection">
     <h3>📊 BEFORE / AFTER — ドラッグでスライド</h3>
-    <div class="comparison-wrap" id="compWrap">
+    <div class="comparison-wrap" id="compWrap" tabindex="0" role="slider" aria-label="BEFORE / AFTER 比較位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
       <img class="comp-before" id="imgBefore" src="" alt="Before" />
       <div class="comp-after-clip" id="compAfterClip">
         <img class="comp-after-img" id="imgAfter" src="" alt="After" />
@@ -219,9 +250,11 @@
       <div class="info-chip">処理時間: <span id="procTime">—</span></div>
       <div class="info-chip">モード: <span id="modeUsed">—</span></div>
     </div>
-    <div id="learnInfo" style="margin-top:10px;padding:9px 12px;border:1px dashed var(--border);border-radius:8px;font-size:.7rem;color:var(--muted);line-height:1.8"></div>
-    <button class="btn-download" id="btnDownload" type="button">⬇ 画像を保存</button>
-    <button class="btn-download" id="btnSaveCompare" type="button" style="margin-left:8px">📊 比較画像を保存</button>
+    <div id="learnInfo" class="learn-info"></div>
+    <div class="dl-row">
+      <button class="btn-download" id="btnDownload" type="button">⬇ 画像を保存</button>
+      <button class="btn-download" id="btnSaveCompare" type="button">📊 比較画像を保存</button>
+    </div>
   </div>
 </main>
 
@@ -231,6 +264,7 @@ let originalFile = null;
 let currentMode = 'canvas';
 let beforeURL = null;   // ObjectURL（before表示用）
 let afterURL  = null;   // ObjectURL（after/ダウンロード用）
+let busy = false;       // 処理中フラグ
 
 /* ====== 端末ごとの学習（localStorage） ======
    GPUクラッシュ(白画面)はJSが動けないため、AI実行直前にbreadcrumbを保存し
@@ -269,13 +303,26 @@ function selectMode(mode) {
   currentMode = mode;
   document.getElementById('tabCanvas').classList.toggle('active', mode==='canvas');
   document.getElementById('tabAI').classList.toggle('active', mode==='ai');
-  setLog(mode==='canvas'?'🎨 Canvasモード（高速・確実）に設定':'🤖 AIモード（ESRGAN 2x）に設定');
+  document.getElementById('tabCanvas').setAttribute('aria-pressed', String(mode==='canvas'));
+  document.getElementById('tabAI').setAttribute('aria-pressed', String(mode==='ai'));
+  setLog(mode==='canvas'?'🎨 Canvasモード（高速・確実）に設定':'🤖 AIモード（ESRGAN ×2/×3/×4）に設定');
 }
 
 /* ====== Upload ====== */
 const uploadZone = document.getElementById('uploadZone');
 const fileInput  = document.getElementById('fileInput');
 uploadZone.addEventListener('click', ()=>fileInput.click());
+uploadZone.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); fileInput.click(); } });
+// 追加: クリップボードの画像を貼り付け（スクショを Ctrl/⌘+V で直接読み込み）
+document.addEventListener('paste', e=>{
+  const items=(e.clipboardData&&e.clipboardData.items)||[];
+  for(const it of items){
+    if(it.kind==='file' && it.type.startsWith('image/')){
+      const f=it.getAsFile();
+      if(f){ e.preventDefault(); handleFile(f.name&&f.name!=='image.png'?f:new File([f],'pasted.'+(f.type.split('/')[1]||'png'),{type:f.type})); return; }
+    }
+  }
+});
 uploadZone.addEventListener('dragover',  e=>{e.preventDefault();uploadZone.classList.add('drag-over')});
 uploadZone.addEventListener('dragleave', ()=>uploadZone.classList.remove('drag-over'));
 uploadZone.addEventListener('drop', e=>{
@@ -285,6 +332,8 @@ uploadZone.addEventListener('drop', e=>{
 fileInput.addEventListener('change',()=>{if(fileInput.files[0])handleFile(fileInput.files[0])});
 
 function handleFile(file) {
+  // 処理中に差し替えると、処理中の元画像URLが解放されて結果が壊れるため受け付けない
+  if(busy){ setLog('⏳ 処理中です。完了してから次の画像を選んでください','warn'); fileInput.value=''; return; }
   if(!file.type.startsWith('image/')){setLog('❌ 画像ファイルを選択してください','err');return}
   originalFile = file;
   if(beforeURL) URL.revokeObjectURL(beforeURL);
@@ -294,12 +343,27 @@ function handleFile(file) {
   document.getElementById('btnProcess').disabled = false;
   document.getElementById('btnAuto').disabled = false;
   setLog(`✅ ${file.name}（${(file.size/1024).toFixed(0)} KB）読み込み完了`,'success');
+  fileInput.value='';   // 同じファイルを続けて選び直しても change が発火するように
 }
 
+/* ====== 文字列ユーティリティ ====== */
+function escapeHTML(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+// 保存名: 元のファイル名（拡張子を除く）＋倍率。OSで使えない文字は _ に置換。
+function outName(orig,scale,ext){
+  const base=String(orig||'').replace(/\.[^.]*$/,'').replace(/[\\/:*?"<>|]/g,'_').trim()||'enhanced';
+  return `${base}_x${scale}.${ext}`;
+}
+/* ====== /文字列ユーティリティ ====== */
+
 /* ====== Helpers ====== */
-function setLog(msg,type=''){document.getElementById('log').innerHTML=`<span class="${type}">${msg}</span>`}
+// ファイル名などを含むため innerHTML ではなく textContent で表示（HTML注入対策）
+function setLog(msg,type=''){
+  const el=document.getElementById('log'), s=document.createElement('span');
+  s.className=type; s.textContent=msg; el.replaceChildren(s);
+}
 function setProgress(pct,label){
   document.getElementById('progressFill').style.width=pct+'%';
+  document.getElementById('progressBar').setAttribute('aria-valuenow',String(Math.round(pct)));
   if(label!==undefined) document.getElementById('progressLabel').textContent=label;
 }
 function makeCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
@@ -308,6 +372,15 @@ function loadImage(src){
 }
 function toBlobP(canvas,type,q){return new Promise((res,rej)=>canvas.toBlob(b=>b?res(b):rej(new Error('出力生成に失敗（サイズ超過の可能性）')),type,q));}
 function delay(ms){return new Promise(r=>setTimeout(r,ms))}
+// JPEG は透過を持てず、そのままだと透明部分が黒になる → 白の下地に合成してから書き出す
+function encodeCanvas(canvas,fmt){
+  if(fmt==='image/jpeg'){
+    const g=canvas.getContext('2d');
+    g.globalCompositeOperation='destination-over'; g.fillStyle='#fff';
+    g.fillRect(0,0,canvas.width,canvas.height); g.globalCompositeOperation='source-over';
+  }
+  return toBlobP(canvas,fmt,fmt==='image/png'?undefined:0.95);
+}
 /* ====== スクリプト読込（Cache Storage 優先） ======
    改良A: 2回目以降のAIモード起動を高速化する。
    tf.min.js(約1.1MB) + upscaler.min.js(約50KB) + モデル定義(1.4KB) の計約1.2MBを
@@ -361,11 +434,13 @@ function safeSize(W,H,scale){
 /* ====== 画像処理コア（Worker と インラインで共用） ====== */
 function lanczos(x,a){ if(x===0)return 1; if(x<=-a||x>=a)return 0; const px=Math.PI*x; return a*Math.sin(px)*Math.sin(px/a)/(px*px); }
 function buildWeights(srcLen,dstLen,a){
-  const scale=srcLen/dstLen, out=new Array(dstLen);
+  // 縮小時（出力上限で元より小さくなる時）は窓を scale 倍に広げてローパスを掛ける。
+  // 広げないと高周波が折り返してモアレ・ギザギザになる（48MP写真などで発生）。
+  const scale=srcLen/dstLen, fs=Math.max(1,scale), sup=a*fs, out=new Array(dstLen);
   for(let i=0;i<dstLen;i++){
-    const center=(i+0.5)*scale-0.5, lf=Math.floor(center)-a+1, rt=Math.floor(center)+a;
+    const center=(i+0.5)*scale-0.5, lf=Math.floor(center-sup)+1, rt=Math.floor(center+sup);
     const idx=[],w=[]; let sum=0;
-    for(let j=lf;j<=rt;j++){ const ww=lanczos(center-j,a); if(ww===0)continue; const c=j<0?0:(j>=srcLen?srcLen-1:j); idx.push(c); w.push(ww); sum+=ww; }
+    for(let j=lf;j<=rt;j++){ const ww=lanczos((center-j)/fs,a); if(ww===0)continue; const c=j<0?0:(j>=srcLen?srcLen-1:j); idx.push(c); w.push(ww); sum+=ww; }
     for(let k=0;k<w.length;k++) w[k]/=sum;
     out[i]={idx,w};
   }
@@ -461,7 +536,7 @@ self.onmessage=function(e){
 function runPipeline(d,onPct){
   return new Promise((resolve,reject)=>{
     let w=null;
-    try{ w=new Worker(URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'}))); }catch(_){ w=null; }
+    try{ const wu=URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'})); w=new Worker(wu); URL.revokeObjectURL(wu); }catch(_){ w=null; }
     if(w){
       w.onmessage=ev=>{
         const m=ev.data;
@@ -488,7 +563,8 @@ function runPipeline(d,onPct){
 
 /* ====== Main Process ====== */
 async function runEnhance(){
-  if(!originalFile)return;
+  if(!originalFile||busy)return;
+  busy=true; document.body.classList.add('is-busy');
   document.getElementById('btnProcess').disabled=true;
   document.getElementById('btnAuto').disabled=true;
   document.getElementById('progressWrap').classList.add('show');
@@ -506,6 +582,7 @@ async function runEnhance(){
     setLog('❌ エラー: '+e.message,'err');
     setProgress(0,'エラー');
   }finally{
+    busy=false; document.body.classList.remove('is-busy');
     document.getElementById('btnProcess').disabled=false;
     document.getElementById('btnAuto').disabled=false;
     document.getElementById('progressWrap').classList.remove('show');
@@ -556,19 +633,23 @@ document.getElementById('btnResetLearn').addEventListener('click',()=>{
 });
 
 /* ====== おまかせ画質（端末性能＋画像サイズで自動設定） ====== */
+let _devProf=null;   // WebGL判定でcanvasを毎回作らないよう1回だけ調べる
 function deviceProfile(){
+  if(_devProf) return _devProf;
   const ua=navigator.userAgent||'';
   const iOS=/iP(hone|od|ad)/.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
   const mobile=iOS || /Android|Mobile/i.test(ua) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
   let webgl=false; try{const c=document.createElement('canvas'); webgl=!!(c.getContext('webgl2')||c.getContext('webgl'));}catch(_){}
   const mem=navigator.deviceMemory||0; // GB（iOSはundefined→0）
-  return {iOS,mobile,webgl,mem};
+  return (_devProf={iOS,mobile,webgl,mem});
 }
+// AIを許可する入力px上限（WebGL必須・モバイルは保守的・高メモリPCは緩め）。
+// おまかせ判定と実処理(processAI)で同じ値を使う（以前は別々で、判定後に入力が勝手に縮んでいた）。
+function deviceAICap(p){ p=p||deviceProfile(); return !p.webgl ? 0 : p.mobile ? 600000 : (p.mem>=8 ? 1600000 : 1000000); }
 function autoDecide(W,H){
-  const {iOS,mobile,webgl,mem}=deviceProfile();
+  const prof=deviceProfile(), {mobile,webgl}=prof;
   const px=W*H;
-  // AIを許可する入力px上限（WebGL必須・モバイルは保守的・高メモリPCは緩め）＋学習で得た安全上限
-  const heuristicCap = !webgl ? 0 : mobile ? 600000 : (mem>=8 ? 1600000 : 1000000);
+  const heuristicCap = deviceAICap(prof);
   const aiCapPx = Math.min(heuristicCap, aiCapFromLearn());
   let mode,scale,sharp,denoise,reason;
   if(px>0 && px<=aiCapPx){
@@ -579,7 +660,7 @@ function autoDecide(W,H){
     if(mobile) scale=Math.min(scale,2);          // モバイルは×2上限で安全側
     reason=`AIモード ×${scale}（ESRGAN）— 入力 ${W}×${H}px・${mobile?'モバイル安全設定':'PC設定'}`;
   }else{
-    mode='canvas'; sharp=1.5; denoise=1;
+    mode='canvas'; sharp=1.5; denoise=0;   // 実測: 事前ぼかし(弱)は無劣化/JPEG画像で-0.7〜-4dB → 使わない
     scale = px<=500000 ? 4 : 2;                  // 小さければ×4、大きければ×2
     reason = !webgl
       ? `Canvasモード ×${scale}（WebGL非対応のためAIは不使用・確実動作）`
@@ -592,6 +673,7 @@ function autoDecide(W,H){
 }
 async function autoEnhance(){
   if(!originalFile){setLog('先に画像を選択してください','warn');return;}
+  if(busy) return;
   let W=0,H=0;
   try{const im=await loadImage(beforeURL); W=im.naturalWidth; H=im.naturalHeight;}catch(_){}
   const d=autoDecide(W,H);
@@ -633,7 +715,7 @@ async function processCanvas(scale,sharpAmt,denoiseLv,fmt){
   const out=makeCanvas(res.oW,res.oH);
   out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(res.buf),res.oW,res.oH),0,0);
   const ext=fmt==='image/jpeg'?'jpg':fmt==='image/webp'?'webp':'png';
-  const blob=await toBlobP(out,fmt,fmt==='image/png'?undefined:0.95);
+  const blob=await encodeCanvas(out,fmt);
   const elapsed=((performance.now()-t0)/1000).toFixed(1);
   setProgress(100,'完了！');
   applyResult(blob,res.oW,res.oH,elapsed,ext,'Canvas Lanczos-3');
@@ -666,6 +748,8 @@ async function processAI(scale,sharpAmt,denoiseLv,fmt){
     // モデル重み(約900KB)はUpscalerJSが内部fetchするためCache Storageの対象外で、
     // ブラウザHTTPキャッシュ頼み。オフラインでは途中で失敗しうるため明示的に拒否する。
     if(!navigator.onLine) throw new Error('オフライン（AIモードはネット接続が必要）');
+    // ライブラリ(約1.2MB)を読む前に判定: WebGL非対応や学習上限が極小ならAIは使わない
+    if(!(Math.min(deviceAICap(), aiCapFromLearn())>=4096)) throw new Error('この端末ではAI処理が使えません（WebGL非対応または安全上限）');
     const mdl=AI_MODELS[scale]||AI_MODELS[4];
     await loadScript(CDN_TFJS,'tf-js');
     setProgress(9,'ESRGANモデル読み込み中...');
@@ -695,7 +779,7 @@ async function processAI(scale,sharpAmt,denoiseLv,fmt){
     document.getElementById('origSize').textContent=`${W} × ${H} px`;
 
     // 出力はCanvas上限内、かつ入力はGPU安全枠内に事前縮小（学習で得た上限も適用）
-    const AI_MAX_INPUT_PX = Math.min(1000000, aiCapFromLearn());   // 学習でこの端末の安全上限を反映
+    const AI_MAX_INPUT_PX = Math.min(deviceAICap(), aiCapFromLearn());   // 端末上限＋学習で得た安全上限
     const {oW,oH}=safeSize(W,H,scale);
     let needInW=Math.round(oW/scale), needInH=Math.round(oH/scale);
     const inPx=needInW*needInH;
@@ -744,7 +828,7 @@ async function processAI(scale,sharpAmt,denoiseLv,fmt){
     const out=makeCanvas(foW,foH);
     out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(outBuf),foW,foH),0,0);
     const ext=fmt==='image/jpeg'?'jpg':fmt==='image/webp'?'webp':'png';
-    const blob=await toBlobP(out,fmt,fmt==='image/png'?undefined:0.95);
+    const blob=await encodeCanvas(out,fmt);
     const elapsed=((performance.now()-t0)/1000).toFixed(1);
     setProgress(100,'完了！');
     recordOutcome(true, attemptPx, scale, parseFloat(elapsed));   // 学習: 成功＋所要時間
@@ -771,10 +855,10 @@ function renderLearnInfo(){
   const el=document.getElementById('learnInfo'); if(!el)return;
   const cap=aiCapFromLearn();
   el.innerHTML =
-    `🧭 判定根拠: <span style="color:var(--accent)">${lastDecision}</span><br>`+
+    `🧭 判定根拠: <span style="color:var(--accent)">${escapeHTML(lastDecision)}</span><br>`+
     `🧠 学習状況: AI安全上限 <b style="color:var(--accent3)">${isFinite(cap)?fmtPx(cap):'制限なし'}</b>`+
     ` ／ 成功実績 <b style="color:var(--accent3)">${fmtPx(learn.aiSafePx||0)}</b>`+
-    ` ／ クラッシュ <b style="color:#f87171">${learn.crashes||0}</b> 回`+
+    ` ／ クラッシュ <b style="color:var(--danger)">${learn.crashes||0}</b> 回`+
     ` ／ 記録 ${learn.history?learn.history.length:0} 件`;
 }
 /* ====== 保存（iOS PWA 対応） ======
@@ -790,14 +874,15 @@ let compareFile=null, compareURL=null;
 function saveFileSync(btn, file, url, ext, hintMsg){
   if(!file || !url){ setLog('保存対象がありません','warn'); return; }
   // ① Web Share API（同期呼び出し。await/then を前に挟まない）
-  if(navigator.canShare && navigator.canShare({files:[file]})){
+  //    PC では共有シートより通常のダウンロードが自然なので、スマホ・タブレットだけで使う
+  if(deviceProfile().mobile && navigator.canShare && navigator.canShare({files:[file]})){
     navigator.share({files:[file]}).catch(function(){});
     return;
   }
   // ② a[download] を同期click
   try{
     const a=document.createElement('a');
-    a.href=url; a.download='enhanced.'+ext;
+    a.href=url; a.download=file.name||('enhanced.'+ext);
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     return;
   }catch(_){}
@@ -811,7 +896,8 @@ function applyResult(blob,oW,oH,elapsed,ext,modeName){
   afterURL=URL.createObjectURL(blob);
   // 保存ボタン用に File を事前生成（クリック時に非同期処理を挟まないため）
   currentExt=ext; currentType=blob.type||'image/png';
-  try{ currentFile=new File([blob],'enhanced.'+ext,{type:currentType}); }catch(_){ currentFile=null; }
+  const sc=document.getElementById('scaleSelect').value;
+  try{ currentFile=new File([blob],outName(originalFile&&originalFile.name,sc,ext),{type:currentType}); }catch(_){ currentFile=null; }
   const ia=document.getElementById('imgAfter');
   ia.src=afterURL;
   document.getElementById('outSize').textContent=`${oW} × ${oH} px`;
@@ -864,12 +950,12 @@ async function buildCompareImage(modeName){
     g.fillText(`AI Image Enhancer ×${scale}${modeName?'  ／  '+modeName:''}`, W/2, H-CRED/2);
     const blob=await toBlobP(c,'image/png');
     compareURL=URL.createObjectURL(blob);
-    try{ compareFile=new File([blob],'compare.png',{type:'image/png'}); }catch(_){ compareFile=null; }
+    try{ compareFile=new File([blob],outName(originalFile&&originalFile.name,scale,'png').replace(/\.png$/,'_compare.png'),{type:'image/png'}); }catch(_){ compareFile=null; }
   }catch(e){ compareFile=null; }
 }
 
 /* ====== Comparison Slider（画像固定・クリップのみ移動） ====== */
-let compInit=false;
+let compInit=false, compPos=.5, setComp=()=>{};
 function setupComparison(){
   const wrap=document.getElementById('compWrap');
   const clip=document.getElementById('compAfterClip');
@@ -882,7 +968,9 @@ function setupComparison(){
   if(ib.complete) sizeAfter(); else ib.onload=sizeAfter;
   ia.onload=sizeAfter;
 
-  const set=p=>{ p=Math.max(.02,Math.min(.98,p)); clip.style.width=p*100+'%'; line.style.left=p*100+'%'; };
+  const set=p=>{ p=Math.max(.02,Math.min(.98,p)); compPos=p; clip.style.width=p*100+'%'; line.style.left=p*100+'%';
+    wrap.setAttribute('aria-valuenow',String(Math.round(p*100))); };
+  setComp=set;
   set(.5);
   const move=cx=>{ const r=wrap.getBoundingClientRect(); set((cx-r.left)/r.width); };
 
@@ -895,6 +983,12 @@ function setupComparison(){
     document.addEventListener('touchend',()=>{drag=false});
     document.addEventListener('touchmove',e=>{if(drag)move(e.touches[0].clientX)},{passive:true});
     window.addEventListener('resize',sizeAfter);
+    // キーボード操作（←→で5%、Shift併用で20%、Home/Endで端）
+    wrap.addEventListener('keydown',e=>{
+      const st=e.shiftKey?.2:.05;
+      const k={ArrowLeft:compPos-st,ArrowRight:compPos+st,Home:0,End:1}[e.key];
+      if(k!==undefined){ e.preventDefault(); setComp(k); }
+    });
     compInit=true;
   }
 }
