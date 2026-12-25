@@ -15,8 +15,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="AI Enhancer" />
-  <link rel="apple-touch-icon" href="enh-apple-touch-icon.png" />
-  <link rel="icon" type="image/png" href="enh-icon-192.png" />
+  <link rel="apple-touch-icon" href="enh-apple-touch-icon.png?v=2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="enh-favicon-32.png?v=2" />
+  <link rel="icon" type="image/png" sizes="192x192" href="enh-icon-192.png?v=2" />
   <style>
     /* ==========================================================
        Design: Swiss / Dutch typographic grid × frosted glass
@@ -234,6 +235,14 @@
     .btn-download.primary{background:var(--ink);color:var(--on-ink);border-color:transparent}
     .btn-download:hover{transform:translateY(-1px);box-shadow:0 12px 24px -14px rgba(0,0,0,.45)}
 
+    /* ---------- 引き継ぎ ---------- */
+    .movecard{border-radius:var(--r-xl);padding:22px 28px;margin-bottom:16px}
+    .move-title{font-weight:700;font-size:1rem;letter-spacing:-.01em}
+    .move-note{font-size:.8rem;color:var(--ink-2);line-height:1.8;margin:6px 0 14px}
+    .move-steps{margin:0 0 12px;padding-left:1.4em;font-size:.84rem;color:var(--ink-2);line-height:1.9}
+    .move-row{display:flex;gap:10px;flex-wrap:wrap}
+    .move-ta{width:100%;margin-top:12px;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--hair-2);background:var(--glass-2);color:var(--ink);font-family:var(--mono);font-size:16px;resize:vertical}
+
     /* ---------- Footer ---------- */
     footer{margin:56px 0 0;border-top:1px solid var(--hair-2)}
     footer .wrap{display:grid;grid-template-columns:repeat(12,1fr);gap:24px;padding-top:18px;padding-bottom:40px;font-size:.72rem;color:var(--muted)}
@@ -263,6 +272,8 @@
       .actions{grid-template-columns:1fr}
       .info-row{grid-template-columns:1fr 1fr}
       .info-chip:nth-child(3){padding-left:0;border-left:none}
+      .movecard{border-radius:24px;padding:18px}
+      .move-row .btn-download{flex:1 1 100%;justify-content:center;padding:0 12px}
       .dl-row .btn-download{flex:1;justify-content:center;padding:0 10px;font-size:.82rem;gap:6px}
       footer .wrap{gap:6px}
       footer .f1,footer .f2,footer .f3{grid-column:1 / -1;text-align:left}
@@ -294,6 +305,8 @@
   </header>
 
 <main>
+  <!-- 入れ直した直後（ホーム画面アプリで、まだ何も保存していない時）だけ案内が出る -->
+  <div id="movebar"></div>
   <section class="panel glass" aria-labelledby="h-source">
     <div class="panel-head"><span class="idx">01</span><h2 id="h-source">Source</h2><span class="jp">画像</span></div>
     <div class="panel-body">
@@ -420,6 +433,26 @@
         <button class="btn-download primary" id="btnDownload" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6 10l6 6 6-6"/><path d="M4 20h16"/></svg>画像を保存</button>
         <button class="btn-download" id="btnSaveCompare" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg>比較画像を保存</button>
       </div>
+    </div>
+  </section>
+
+  <section class="panel glass" aria-labelledby="h-move">
+    <div class="panel-head"><span class="idx">06</span><h2 id="h-move">Move</h2><span class="jp">アプリの入れ直し（引き継ぎ）</span></div>
+    <div class="panel-body">
+      <p class="move-note" style="margin-top:0">新しいアイコンにする時など、ホーム画面に追加し直しても、設定とおまかせの学習データをそのまま運べます。</p>
+      <ol class="move-steps">
+        <li>今のアプリで「引き継ぎコードをコピー」</li>
+        <li>Safariで開いて「ホーム画面に追加」</li>
+        <li>新しいアプリで「貼り付けて引き継ぐ」</li>
+        <li>設定が戻ったのを確かめてから、古いアプリを削除</li>
+      </ol>
+      <div class="move-row">
+        <button type="button" class="btn-download primary" id="btnMoveCopy">📦 引き継ぎコードをコピー</button>
+        <button type="button" class="btn-download" id="btnMovePaste">📥 貼り付けて引き継ぐ</button>
+      </div>
+      <textarea id="movepaste_s" class="move-ta" rows="3" aria-label="引き継ぎコード" placeholder="自動で読めない時は、ここに長押しで貼り付けてから「貼り付けて引き継ぐ」" style="display:none"></textarea>
+      <p class="move-note" id="moveMsg" role="status" aria-live="polite" style="margin:12px 0 0"></p>
+      <p class="move-note" style="margin:6px 0 0">コードはこの端末のクリップボードだけを通ります。画像は含まれません。LINEなどには貼らないでください。</p>
     </div>
   </section>
 </main>
@@ -1163,6 +1196,21 @@ function setupComparison(){
     if(k!==undefined){ e.preventDefault(); setComp(k); }
   });
 }
+</script>
+<script src="move.js"></script>
+<script>
+/* ====== 引き継ぎ（ホーム画面アプリの入れ直し） ====== */
+const isHomeApp=()=>navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+window.Move=createMove({
+  appName:'Image Enhancer', codePrefix:'AIENH-MOVE1:',
+  keyPrefixes:['aie_prefs','aie_learn_v2'],
+  // Safariで見ているだけの人には出さない。ホーム画面アプリで、保存データが空の時だけ。
+  isFresh:()=>isHomeApp()&&!localStorage.getItem('aie_prefs')&&!localStorage.getItem('aie_learn_v2'),
+  notify:m=>{ setLog(m); document.getElementById('moveMsg').textContent=m; }
+});
+Move.renderBar('movebar');
+document.getElementById('btnMoveCopy').addEventListener('click',()=>{ if(busy) return setLog('⏳ 処理が終わってからコピーしてください','warn'); savePrefs(); Move.copy(); });
+document.getElementById('btnMovePaste').addEventListener('click',()=>{ if(busy) return setLog('⏳ 処理が終わってから貼り付けてください','warn'); Move.paste('movepaste_s'); });
 </script>
 <script>
 // ── PWA Service Worker 登録 ──

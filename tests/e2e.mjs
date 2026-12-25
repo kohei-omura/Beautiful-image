@@ -1,7 +1,7 @@
-// 画面の動作確認（Playwright）: node tests/e2e.mjs [スクショ保存先] [--only=mobile|desktop|ai]
+// 画面の動作確認（Playwright）: node tests/e2e.mjs [スクショ保存先] [--only=mobile|desktop|ai|move]
 // ローカルで静的配信 → 画像を読み込み → Canvas モードで処理 → 結果・保存名・貼り付け・スマホ幅を検証。
 // AI モードは小さな画像でソフトウェアWebGL上の実推論まで行う（実GPUでの速度は対象外）。
-// --only を付けた3つを同時に走らせると速い。
+// --only を付けた4つを同時に走らせると速い。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -165,6 +165,41 @@ if (!only || only === 'ai') {
     await page.reload(); good(await runAI());
   });
   await ctx.close();
+}
+
+if (!only || only === 'move') {
+  // 引き継ぎ: 古いアプリ → 入れ直した空の新しいアプリ（別々の保存場所）
+  const open = async home => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+    await c.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
+    await c.route(/fonts\./, r => r.abort());
+    if (home) await c.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    const p = await c.newPage(); await p.goto(base + 'index.html'); return p;
+  };
+  const old = await open(true);
+  await old.selectOption('#kindSelect', 'anime'); await old.selectOption('#scaleSelect', '3');
+  await old.evaluate(() => { learn.rate = 4321; lsSave(); localStorage.setItem('other_app', 'x'); });
+  await old.click('#btnMoveCopy');
+  await old.waitForFunction(() => /コピーしました/.test(moveMsg.textContent));
+  const code = await old.evaluate(() => navigator.clipboard.readText());
+  await check('引き継ぎ: 使っているアプリには案内が出ない', async () => { await old.reload(); assert.equal(await old.locator('#movebar .movecard').count(), 0); });
+  await check('引き継ぎ: Safariで見ているだけの人には案内が出ない', async () => { const p = await open(false); assert.equal(await p.locator('#movebar .movecard').count(), 0); });
+  await check('引き継ぎ: 新しいアプリに設定と学習データが戻る', async () => {
+    const p = await open(true); await p.evaluate(t => navigator.clipboard.writeText(t), code);
+    assert.equal(await p.locator('#movebar .movecard').count(), 1);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, '横にはみ出している');
+    if (shotDir) await p.screenshot({ path: `${shotDir}/move-new.png`, fullPage: true });
+    await Promise.all([p.waitForEvent('load'), p.click('#movebar [data-move=paste]')]);
+    assert.deepEqual(await p.evaluate(() => [kindSelect.value, scaleSelect.value, learn.rate, localStorage.getItem('other_app')]), ['anime', '3', 4321, null]);
+    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), '', 'クリップボードが空になっていない');
+    assert.equal(await p.locator('#movebar .movecard').count(), 0);
+  });
+  await check('引き継ぎ: 自動で読めない時は欄に貼り付けて引き継げる', async () => {
+    const p = await open(true); await p.evaluate(() => navigator.clipboard.writeText('別の文章'));
+    await p.click('#btnMovePaste'); await p.waitForSelector('#movepaste_s', { state: 'visible' });
+    await p.fill('#movepaste_s', code); await Promise.all([p.waitForEvent('load'), p.click('#btnMovePaste')]);
+    assert.equal(await p.evaluate(() => kindSelect.value), 'anime');
+  });
 }
 
 await browser.close();

@@ -1,16 +1,18 @@
 // AI Image Enhancer Service Worker
-const CACHE = 'ai-enhancer-v4';
+const CACHE = 'ai-enhancer-v5';
 // AIライブラリとモデル（約8MB）。中身を変える時はファイル名を変えるので、本体の更新では消さない。
 const AI_CACHE = 'ai-enhancer-ai-v2';
 const SHELL = [
   './',
   './index.html',
   './ai-engine.js',
+  './move.js',
   './manifest.webmanifest',
-  './enh-icon-192.png',
-  './enh-icon-512.png',
-  './enh-icon-maskable-512.png',
-  './enh-apple-touch-icon.png'
+  './enh-icon-192.png?v=2',
+  './enh-icon-512.png?v=2',
+  './enh-icon-maskable-512.png?v=2',
+  './enh-apple-touch-icon.png?v=2',
+  './enh-favicon-32.png?v=2'
 ];
 
 self.addEventListener('install', e => {

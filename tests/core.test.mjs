@@ -120,6 +120,27 @@ test('AI: タイル分割→貼り戻しで抜け・継ぎ目が出ない（×4�
   }
 });
 
+test('引き継ぎ: 自分の設定だけを運び、壊れたコードや他アプリのコードは入れない', () => {
+  const mk = () => { const m = new Map(); return { get length() { return m.size; }, key: i => [...m.keys()][i] ?? null, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+  const g = {}; new Function('window', fs.readFileSync(new URL('../move.js', import.meta.url), 'utf8'))(g);
+  const make = (storage, codePrefix = 'AIENH-MOVE1:') => g.createMove({ codePrefix, keyPrefixes: ['aie_prefs', 'aie_learn_v2'], storage });
+  const a = mk(), b = mk(); a.setItem('aie_prefs', '{"kindSelect":"anime","メモ":"椿🌺"}'); a.setItem('aie_learn_v2', '{"rate":1234}'); a.setItem('fxnavi_token', 'secret');
+  const code = make(a).code();
+  assert.equal(make(b).apply('コード: ' + code + '\n'), 2);
+  assert.equal(b.getItem('aie_prefs'), a.getItem('aie_prefs')); assert.equal(b.getItem('fxnavi_token'), null);
+  for (const bad of ['', 'ただの文章', 'AIENH-MOVE1:壊れた', make(a, 'OTHER-MOVE1:').code()]) assert.equal(make(mk()).apply(bad), 0);
+});
+
+test('オフライン用に保存するファイル・アイコンがすべて実在する', () => {
+  const at = f => new URL('../' + f.replace(/\?.*$/, ''), import.meta.url);
+  const shell = [...fs.readFileSync(at('sw.js'), 'utf8').match(/const SHELL = \[([\s\S]*?)\]/)[1].matchAll(/'\.\/([^']+)'/g)].map(m => m[1]);
+  const icons = JSON.parse(fs.readFileSync(at('manifest.webmanifest'), 'utf8')).icons.map(i => i.src);
+  const links = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(shell.length >= 8 && icons.length === 3 && links.length === 3);
+  for (const f of [...shell, ...icons, ...links]) assert.ok(fs.existsSync(at(f)), f);
+  for (const f of [...icons, ...links]) assert.ok(shell.includes(f), 'オフライン保存の対象外: ' + f);
+});
+
 test('safeSize: iOS の上限（1辺4096・面積16.7M）を超えない', () => {
   for (const [W, H, s] of [[8064, 6048, 2], [4032, 3024, 4], [100, 5000, 4], [300, 200, 4]]) {
     const r = ctx.safeSize(W, H, s);

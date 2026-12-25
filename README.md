@@ -10,6 +10,7 @@ Real-ESRGAN（TensorFlow.js / WebGPU・WebGL）によるブラウザ完結型の
 - 📴 AIモードも2回目以降はオフラインで動作
 - 📊 Before / After スライダー比較（全体・等倍・2倍表示）
 - 🌈 iPhoneの広色域（Display P3）写真は色域を保ったまま出力、透過PNGも透過のまま出力
+- 📲 アプリの入れ直し（引き継ぎ）: 設定と学習データを端末内のクリップボードだけで新しいアプリへ運ぶ
 - ⏹ 残り時間の表示と途中での中止
 - 📱 スマホ・PCどちらも対応 / 📋 スクショを Ctrl/⌘+V で貼り付け / 💾 保存名は「元のファイル名_x倍率」
 
@@ -24,6 +25,9 @@ GitHub Pages（`main` ブランチをそのまま配信）。`main` に push す
 /
 ├── index.html              # メインアプリ（AI Image Enhancer）
 ├── ai-engine.js            # AI超解像エンジン（タイル分割・推論・貼り合わせ）
+├── move.js                 # 引き継ぎコード（ホーム画面アプリの入れ直し用）
+├── enh-*.png               # アプリアイコン（design/icon.html から書き出し）
+├── design/icon.html        # アイコンの元データ（1024×1024）
 ├── models/                 # AIモデル（半精度・計約6MB、必要な分だけ取得）
 ├── vendor/                 # TensorFlow.js 4.22.0 本体と WebGPU 拡張（同梱）
 ├── aie_index.html          # 実験版（padding 8 / シャープ半径を倍率比例）※実測で不採用・本体未反映
@@ -40,7 +44,7 @@ GitHub Pages（`main` ブランチをそのまま配信）。`main` に push す
 ```
 node --test tests/core.test.mjs   # 依存なし
 node tests/e2e.mjs [スクショ保存先]  # Playwright が必要
-node tests/e2e.mjs --only=ai      # mobile / desktop / ai を別々に実行（同時に走らせると速い）
+node tests/e2e.mjs --only=ai      # mobile / desktop / ai / move を別々に実行（同時に走らせると速い）
 ```
 
 ## 🛠️ 使用技術
