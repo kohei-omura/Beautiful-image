@@ -11,11 +11,16 @@ function section(start, end) {
   assert.ok(a >= 0 && b > a, `区間が見つかりません: ${start}`);
   return html.slice(a, b);
 }
-const ctx = { Math, Float32Array, Uint8ClampedArray, Array, Number, String, isFinite, Infinity };
+const ctx = { Math, Float32Array, Uint8ClampedArray, Int32Array, Uint16Array, Array, Number, String, isFinite, Infinity, NaN };
 vm.createContext(ctx);
 vm.runInContext(section('/* ====== 画像処理コア', '/* ====== Worker'), ctx);
 vm.runInContext(section('/* ====== iOS/ブラウザ Canvas 上限対策', '/* ====== 画像処理コア'), ctx);
 vm.runInContext(section('/* ====== 文字列ユーティリティ', '/* ====== /文字列ユーティリティ'), ctx);
+vm.runInContext(fs.readFileSync(new URL('../ai-engine.js', import.meta.url), 'utf8'), ctx);
+const AI = vm.runInContext('AIEngine', ctx), T = AI._t;
+// 1枚まるごと処理（帯分割なし）
+const full = (src, W, H, oW, oH, o = {}) =>
+  ctx.enhanceRows({ src, W, H, sy0: 0, oW, oH, y0: 0, y1: oH, sharp: 0, denoise: 0, alpha: false, ...o });
 
 function gray(W, H, f) {
   const d = new Uint8ClampedArray(W * H * 4);
@@ -30,7 +35,7 @@ test('縮小時（出力上限で縮む時）にエイリアシングしない',
   // 1px 周期の縞（ナイキスト）を 0.6 倍に縮小 → 正しいローパスなら平均 127.5 付近の灰色になる
   const W = 200, H = 8, oW = 120, oH = 8;
   const src = gray(W, H, x => (x & 1) ? 255 : 0);
-  const dst = ctx.resizeSeparable(src, W, H, oW, oH, 3);
+  const dst = full(src, W, H, oW, oH);
   let maxDev = 0;
   for (let x = 6; x < oW - 6; x++) maxDev = Math.max(maxDev, Math.abs(dst[(4 * oW + x) * 4] - 127.5));
   assert.ok(maxDev < 20, `縞が残っています（中間灰からの最大ずれ ${maxDev.toFixed(1)}）`);
@@ -39,13 +44,80 @@ test('縮小時（出力上限で縮む時）にエイリアシングしない',
 test('拡大は従来どおり（平坦な画像は平坦のまま・端で値が崩れない）', () => {
   const W = 10, H = 10;
   const src = gray(W, H, () => 77);
-  const dst = ctx.resizeSeparable(src, W, H, 40, 40, 3);
+  const dst = full(src, W, H, 40, 40);
   for (let i = 0; i < dst.length; i += 4) assert.equal(dst[i], 77);
 });
 
-test('アンシャープ: 量0なら入力をそのまま返す', () => {
-  const src = gray(4, 4, (x, y) => x * 10 + y);
-  assert.equal(ctx.unsharp(src, 4, 4, 0, 1), src);
+// 再現性のある疑似乱数の画像（色つき・透過つき）
+function noisy(W, H, alpha) {
+  const d = new Uint8ClampedArray(W * H * 4); let s = 7;
+  for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = (i & 3) === 3 ? (alpha ? (s >> 16) & 255 : 255) : (s >> 16) & 255; }
+  return d;
+}
+
+test('等倍・効果なしなら1画素も変わらない', () => {
+  const src = noisy(31, 17);
+  assert.deepEqual(full(src, 31, 17, 31, 17), src);
+});
+
+test('帯に分けて並列処理しても、まとめて処理した結果と完全に一致する', () => {
+  const W = 40, H = 37;
+  for (const [oW, oH] of [[80, 74], [120, 111], [25, 23]]) for (const alpha of [false, true]) for (const [sharp, denoise] of [[0, 0], [1.5, 2]]) {
+    const src = noisy(W, H, alpha), want = full(src, W, H, oW, oH, { alpha, sharp, denoise }), got = new Uint8ClampedArray(want.length);
+    for (let y0 = 0; y0 < oH; y0 += 11) {
+      const y1 = Math.min(oH, y0 + 11), [a, b] = ctx.srcRows(H, oH, y0, y1, sharp, denoise);
+      got.set(ctx.enhanceRows({ src: src.slice(a * W * 4, b * W * 4), W, H, sy0: a, oW, oH, y0, y1, sharp, denoise, alpha }), y0 * oW * 4);
+    }
+    assert.deepEqual(got, want, `${oW}x${oH} alpha=${alpha} sharp=${sharp} denoise=${denoise}`);
+  }
+});
+
+test('シャープを強くしても輪郭に大きな白黒フチが出ない', () => {
+  const src = gray(20, 8, x => x < 10 ? 60 : 180), dst = full(src, 20, 8, 80, 32, { sharp: 5 });
+  let lo = 255, hi = 0; for (let i = 0; i < dst.length; i += 4) { lo = Math.min(lo, dst[i]); hi = Math.max(hi, dst[i]); }
+  assert.ok(lo >= 40 && hi <= 200, `範囲 ${lo}〜${hi}`);
+});
+
+test('ノイズ除去: ザラつきを減らし、輪郭は残す', () => {
+  const n = noisy(40, 20), W = 40, H = 20, src = gray(W, H, (x, y) => (x < 20 ? 60 : 190) + (n[(y * W + x) * 4] % 17) - 8);
+  const dst = ctx.denoiseEdge(src, W, H, 2), sd = (d, x0, x1) => { let s = 0, q = 0, c = 0; for (let y = 3; y < H - 3; y++) for (let x = x0; x < x1; x++) { const v = d[(y * W + x) * 4]; s += v; q += v * v; c++; } return Math.sqrt(q / c - (s / c) ** 2); };
+  assert.ok(sd(dst, 3, 17) < sd(src, 3, 17) * 0.5, 'ノイズが半減していない');
+  assert.ok(dst[(10 * W + 20) * 4] - dst[(10 * W + 19) * 4] > 100, '輪郭がぼけた');
+});
+
+test('透過画像: 透明部分の黒が縁に滲まない', () => {
+  const W = 12, H = 6, src = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 6; x < W; x++) src.set([200, 200, 200, 255], (y * W + x) * 4);
+  const dst = full(src, W, H, 48, 24, { alpha: true });
+  for (let i = 0; i < dst.length; i += 4) if (dst[i + 3] > 8) assert.ok(dst[i] > 180, `縁の明るさ ${dst[i]}`);
+});
+
+test('AI: モデルファイルの大きさと値が正しい', () => {
+  for (const m of Object.values(AI.MODELS)) {
+    const b = fs.readFileSync(new URL('../' + m.file, import.meta.url));
+    assert.equal(b.length, T.weightCount(m.convs) * 2, m.file);
+    const w = T.decodeF16(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+    assert.ok(w.every(v => Number.isFinite(v)), m.file);
+  }
+  assert.deepEqual([...T.decodeF16(new Uint16Array([0x3c00, 0xc000, 0x3555, 0]).buffer)].map(v => +v.toFixed(3)), [1, -2, 0.333, 0]);
+});
+
+test('AI: タイル分割→貼り戻しで抜け・継ぎ目が出ない（×4・×2・上限での縮小）', () => {
+  // 推論の代わりに「なめらかな斜めグラデーション」を4倍で返す偽タイルを使う
+  const W = 70, H = 45, core = 32, size = core + AI.PAD * 2, s4 = size * 4;
+  const f = (x, y) => 0.2 + 0.4 * x / (W * 4) + 0.3 * y / (H * 4);
+  for (const [oW, oH] of [[280, 180], [140, 90], [210, 135], [51, 33]]) {
+    const dst = new Uint8ClampedArray(oW * oH * 4), wx = T.axisWeights(W * 4, oW), wy = T.axisWeights(H * 4, oH);
+    for (const t of T.planTiles(W, H, core)) {
+      const tile = new Float32Array(s4 * s4 * 3);
+      for (let y = 0; y < s4; y++) for (let x = 0; x < s4; x++) tile.fill(f((t.x - AI.PAD) * 4 + x, (t.y - AI.PAD) * 4 + y), (y * s4 + x) * 3, (y * s4 + x) * 3 + 3);
+      T.pasteTile(tile, s4, t, wx, wy, dst, oW, oH);
+    }
+    for (let y = 0; y < oH; y++) for (let x = 0; x < oW; x++) {
+      const o = (y * oW + x) * 4, want = 255 * f((x + .5) * W * 4 / oW - .5, (y + .5) * H * 4 / oH - .5);
+      assert.ok(dst[o + 3] === 255 && Math.abs(dst[o] - want) <= 1.01, `${oW}x${oH} (${x},${y}) ${dst[o]} ≠ ${want.toFixed(1)}`);
+    }
+  }
 });
 
 test('safeSize: iOS の上限（1辺4096・面積16.7M）を超えない', () => {
@@ -53,6 +125,8 @@ test('safeSize: iOS の上限（1辺4096・面積16.7M）を超えない', () =>
     const r = ctx.safeSize(W, H, s);
     assert.ok(Math.max(r.oW, r.oH) <= 4096 && r.oW * r.oH <= 16777216, `${W}x${H}x${s} → ${r.oW}x${r.oH}`);
   }
+  const r = ctx.safeSize(4000, 3000, 4, { area: 67108864, side: 8192 });   // メモリの多いPC
+  assert.ok(r.oW === 8192 && r.oW * r.oH <= 67108864);
   assert.deepEqual({ ...ctx.safeSize(300, 200, 4) }, { oW: 1200, oH: 800, capped: false });
 });
 

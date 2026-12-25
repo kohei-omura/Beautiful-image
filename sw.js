@@ -1,8 +1,11 @@
 // AI Image Enhancer Service Worker
-const CACHE = 'ai-enhancer-v3';
+const CACHE = 'ai-enhancer-v4';
+// AIライブラリとモデル（約8MB）。中身を変える時はファイル名を変えるので、本体の更新では消さない。
+const AI_CACHE = 'ai-enhancer-ai-v2';
 const SHELL = [
   './',
   './index.html',
+  './ai-engine.js',
   './manifest.webmanifest',
   './enh-icon-192.png',
   './enh-icon-512.png',
@@ -18,7 +21,10 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys
+        // 同じドメインの他アプリのキャッシュには触らない
+        .filter(k => k.startsWith('ai-enhancer-') && k !== CACHE && k !== AI_CACHE)
+        .map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -27,6 +33,20 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // AIライブラリ・モデル: 一度取得したら保存分を使う（オフライン可・再ダウンロードなし）
+  if (url.origin === location.origin && /\/(vendor|models)\//.test(url.pathname)) {
+    e.respondWith(
+      caches.open(AI_CACHE).then(async c => {
+        const hit = await c.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) e.waitUntil(c.put(req, res.clone()).catch(() => {}));
+        return res;
+      })
+    );
+    return;
+  }
 
   // 正常な応答だけを保存する（404 やエラーを保存すると以後ずっと壊れたまま表示される）
   const save = res => {
@@ -74,6 +94,4 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-
-  // AIモードのCDN(TensorFlow.js / UpscalerJS)等は常にネットワーク取得（キャッシュしない）
 });

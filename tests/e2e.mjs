@@ -1,6 +1,7 @@
-// 画面の動作確認（Playwright）: node tests/e2e.mjs [スクショ保存先]
+// 画面の動作確認（Playwright）: node tests/e2e.mjs [スクショ保存先] [--only=mobile|desktop|ai]
 // ローカルで静的配信 → 画像を読み込み → Canvas モードで処理 → 結果・保存名・貼り付け・スマホ幅を検証。
-// AI モードはCDNと長い推論時間が必要なため対象外（未確認として扱う）。
+// AI モードは小さな画像でソフトウェアWebGL上の実推論まで行う（実GPUでの速度は対象外）。
+// --only を付けた3つを同時に走らせると速い。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,10 +11,12 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
-const shotDir = process.argv[2];
+const shotDir = process.argv.slice(2).find(a => !a.startsWith('--'));
+const only = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
 const server = http.createServer((req, res) => {
-  const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  let p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (p === root + '/') p += 'index.html';   // GitHub Pages と同じく / は index.html
   if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' });
   fs.createReadStream(p).pipe(res);
@@ -21,7 +24,7 @@ const server = http.createServer((req, res) => {
 await new Promise(r => server.listen(0, r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
 async function check(name, fn) {
   try { await fn(); console.log('ok -', name); } catch (e) { failed++; console.log('not ok -', name, '\n   ', e.message); }
@@ -38,11 +41,12 @@ async function makeImage(page) {
   });
 }
 
-for (const vp of [{ name: 'mobile', width: 375, height: 812 }, { name: 'desktop', width: 1280, height: 900 }]) {
+for (const vp of [{ name: 'mobile', width: 375, height: 812 }, { name: 'desktop', width: 1280, height: 900 }].filter(v => !only || v.name === only)) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (/AI失敗|WebGPU/.test(m.text())) console.log('   #', m.text()); });
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(m.text()); });
   await page.goto(base + 'index.html');
   if (shotDir) await page.screenshot({ path: `${shotDir}/${vp.name}-initial.png`, fullPage: true });
@@ -66,6 +70,22 @@ for (const vp of [{ name: 'mobile', width: 375, height: 812 }, { name: 'desktop'
   await page.waitForSelector('#resultSection.show', { timeout: 30000 });
   await check(`${vp.name}: Canvas ×2 の出力サイズ`, async () => {
     assert.equal((await page.textContent('#outSize')).trim(), '128 × 96 px');
+  });
+  await check(`${vp.name}: 比較画面の左が Before・右が After`, async () => {
+    await page.waitForFunction(() => document.getElementById('imgAfter').style.width);
+    const r = await page.evaluate(() => {
+      const w = document.getElementById('compWrap').getBoundingClientRect();
+      const clip = getComputedStyle(document.getElementById('compAfterClip')).clipPath;
+      const x = s => document.querySelector(s).getBoundingClientRect().left - w.left;
+      return { clip, before: x('.label-before') < w.width / 2, after: x('.label-after') > w.width / 2 };
+    });
+    assert.ok(/50%\)$/.test(r.clip) && r.before && r.after, JSON.stringify(r));   // After は左50%を切り取り＝右側だけ見える
+  });
+  await check(`${vp.name}: 等倍・2倍表示と移動`, async () => {
+    await page.click('.zoom-btn[data-zoom="2"]');
+    const t = () => page.evaluate(() => [imgBefore.style.transform, imgAfter.style.transform]);
+    const a = await t(); assert.equal(a[0], a[1]); 
+    await page.click('.zoom-btn[data-zoom="0"]'); assert.deepEqual(await t(), ['', '']);
   });
   await check(`${vp.name}: JPEG の透過部分が黒くならず白になる`, async () => {
     const px = await page.evaluate(async () => {
@@ -103,9 +123,47 @@ for (const vp of [{ name: 'mobile', width: 375, height: 812 }, { name: 'desktop'
   });
   await check(`${vp.name}: おまかせ実行が完走する`, async () => {
     await page.click('#btnAuto');
-    await page.waitForFunction(() => /完了/.test(document.getElementById('log').textContent), null, { timeout: 120000 });
+    await page.waitForFunction(() => /完了！/.test(document.getElementById('log').textContent), null, { timeout: 120000 });
+    assert.match(await page.textContent('#modeUsed'), /Real-ESRGAN/);   // Canvas代替に落ちていないこと
   });
   await check(`${vp.name}: コンソールエラーなし`, async () => { assert.deepEqual(errors, []); });
+  await ctx.close();
+}
+
+if (!only || only === 'ai') {
+  // AI: 外部通信なし・透過保持・中止・2回目はオフライン動作
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 } });
+  await ctx.route(/fonts\./, r => r.abort());
+  const page = await ctx.newPage(), outside = [];
+  page.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().startsWith(base) && !/fonts\./.test(r.url())) outside.push(r.url()); });
+  await page.goto(base + 'index.html');
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const file = { name: 't.png', mimeType: 'image/png', buffer: Buffer.from(await makeImage(page)) };
+  const runAI = async () => {
+    await page.setInputFiles('#fileInput', file); await page.click('#tabAI'); await page.selectOption('#scaleSelect', '3');
+    await page.fill('#sharpAmt', '0'); await page.click('#btnProcess');
+    await page.waitForFunction(() => !busy, null, { timeout: 100000 });
+    return page.evaluate(async () => {
+      const i = new Image(); i.src = afterURL; await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+      const g = c.getContext('2d'); g.drawImage(i, 0, 0); const at = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data);
+      return { w: c.width, h: c.height, clear: at(20, 70)[3], red: at(180, 10), mode: modeUsed.textContent, log: log.textContent };
+    });
+  };
+  const good = r => assert.ok(r.w === 192 && r.h === 144 && r.clear === 0 && r.red[3] === 255 && r.red[0] > 190 && r.red[1] < 90 && /Real-ESRGAN ×3/.test(r.mode), JSON.stringify(r));
+  await check('AI: ×3 の寸法・色・透過が正しい', async () => good(await runAI()));
+  await check('AI: 外部サイトに接続しない', async () => assert.deepEqual(outside, []));
+  await check('AI: 中止するとすぐ次の操作に戻れる', async () => {
+    await page.click('#btnProcess'); await page.click('#btnCancel');
+    await page.waitForFunction(() => !busy, null, { timeout: 60000 });
+    assert.match(await page.textContent('#log'), /中止しました/);
+    assert.equal(await page.isDisabled('#btnProcess'), false);
+    assert.ok(!(await page.evaluate(() => learn.aiCrashPx)), '中止が失敗として学習された');
+  });
+  await check('AI: 2回目以降はオフラインでも動く', async () => {
+    await page.waitForFunction(async () => (await (await caches.open('ai-enhancer-ai-v2')).keys()).length >= 2);
+    await ctx.setOffline(true); server.closeAllConnections(); server.close();
+    await page.reload(); good(await runAI());
+  });
   await ctx.close();
 }
 

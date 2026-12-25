@@ -1,7 +1,7 @@
 {
   "name": "AI Image Enhancer — 超解像 & ぼかし除去",
   "short_name": "AI Enhancer",
-  "description": "ブラウザ完結の画像高画質化。分離型Lanczos-3超解像・アンシャープ・ノイズ除去。Canvasモードは完全オフライン対応。",
+  "description": "ブラウザ完結の画像高画質化。Real-ESRGANによるAI超解像と、Lanczos-3・輪郭保護シャープ・ノイズ除去。オフライン対応。",
   "lang": "ja",
   "start_url": "./index.html",
   "scope": "./",

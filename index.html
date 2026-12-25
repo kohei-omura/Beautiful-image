@@ -144,7 +144,7 @@
     .tab-sub{display:block;font-size:.73rem;opacity:.72}
 
     /* 03 Parameters */
-    .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:18px 16px}
+    .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:18px 16px}
     .setting-group{display:flex;flex-direction:column;gap:8px;min-width:0}
     .setting-group label{font-size:.74rem;font-weight:500;color:var(--muted);letter-spacing:.01em}
     .field{height:46px;border-radius:var(--r-md);border:1px solid var(--hair-2);background:var(--glass-2);
@@ -185,7 +185,8 @@
     .progress-wrap.show{display:block}
     .progress-bar-bg{height:3px;background:var(--hair-2);border-radius:3px;overflow:hidden}
     .progress-bar-fill{height:100%;width:0%;background:var(--red);border-radius:3px;transition:width .25s}
-    .progress-label{margin-top:8px;font-size:.76rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+    .progress-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}
+    .progress-label{font-size:.76rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
     .log{margin-top:14px;padding:12px 16px;border-radius:var(--r-md);border:1px solid var(--hair);
       background:color-mix(in srgb,var(--glass-2) 70%,transparent);font-family:var(--mono);font-size:.76rem;
       color:var(--muted);min-height:44px;line-height:1.65;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -198,8 +199,14 @@
       -webkit-user-select:none;touch-action:none;border:1px solid var(--hair-2);
       background:repeating-conic-gradient(var(--checker-a) 0 25%,var(--checker-b) 0 50%) 0 0/18px 18px}
     .comp-before{display:block;width:100%;max-height:68vh;object-fit:contain}
-    .comp-after-clip{position:absolute;top:0;left:0;width:50%;height:100%;overflow:hidden}
+    .comp-after-clip{position:absolute;inset:0;overflow:hidden;clip-path:inset(0 0 0 50%)}
     .comp-after-img{position:absolute;top:0;left:0;display:block;object-fit:contain}
+    .comp-before,.comp-after-img{transform-origin:0 0}
+    .comparison-wrap.zoomed{cursor:grab}
+    .zoom-row{display:flex;align-items:center;gap:6px;margin-top:12px;flex-wrap:wrap}
+    .zoom-btn{height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--hair-2);background:var(--glass-2);font-size:.78rem;font-weight:600;cursor:pointer}
+    .zoom-btn.active{background:var(--ink);color:var(--on-ink);border-color:transparent}
+    .zoom-hint{font-size:.72rem;color:var(--muted);margin-left:6px}
     .slider-line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;
       box-shadow:0 0 0 1px rgba(0,0,0,.12),0 0 18px rgba(0,0,0,.25);transform:translateX(-50%);pointer-events:none}
     .slider-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;
@@ -252,6 +259,7 @@
       .upload-zone{padding:30px 16px}
       .mode-tab{padding:12px}
       .settings-grid{grid-template-columns:1fr 1fr;gap:14px 12px}
+      .setting-group:last-child{grid-column:1 / -1}
       .actions{grid-template-columns:1fr}
       .info-row{grid-template-columns:1fr 1fr}
       .info-chip:nth-child(3){padding-left:0;border-left:none}
@@ -268,7 +276,7 @@
 <div class="topbar">
   <div class="wrap">
     <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Image Enhancer</div>
-    <div class="topmeta"><span><span class="dot" aria-hidden="true"></span><b>Local</b> — サーバー送信なし</span><span class="opt">Lanczos-3 · ESRGAN</span></div>
+    <div class="topmeta"><span><span class="dot" aria-hidden="true"></span><b>Local</b> — サーバー送信なし</span><span class="opt">Real-ESRGAN · Lanczos-3</span></div>
   </div>
 </div>
 
@@ -278,9 +286,9 @@
     <div class="hero-side">
       <p>ぼかし除去と超解像を、ブラウザの中だけで。画像はどこにも送信されません。</p>
       <dl class="spec">
-        <div><dt>Canvas</dt><dd>Separable Lanczos-3 + Unsharp</dd></div>
-        <div><dt>AI</dt><dd>ESRGAN ×2 / ×3 / ×4</dd></div>
-        <div><dt>Engine</dt><dd>Web Worker · TensorFlow.js</dd></div>
+        <div><dt>Canvas</dt><dd>Lanczos-3 + 輪郭保護シャープ</dd></div>
+        <div><dt>AI</dt><dd>Real-ESRGAN ×2 / ×3 / ×4</dd></div>
+        <div><dt>Engine</dt><dd>WebGPU / WebGL · Multi-core</dd></div>
       </dl>
     </div>
   </header>
@@ -305,11 +313,11 @@
       <div class="mode-tabs" role="group" aria-label="処理方式">
         <button type="button" class="mode-tab active" data-mode="canvas" id="tabCanvas" aria-pressed="true" onclick="selectMode('canvas')">
           <span class="tab-title">Canvas</span>
-          <span class="tab-sub">高速・確実に動作<br>Lanczos-3 + Unsharp Mask</span>
+          <span class="tab-sub">高速・確実に動作<br>Lanczos-3 + 輪郭保護シャープ</span>
         </button>
         <button type="button" class="mode-tab" data-mode="ai" id="tabAI" aria-pressed="false" onclick="selectMode('ai')">
           <span class="tab-title">AI</span>
-          <span class="tab-sub">ESRGAN 超解像 ×2/3/4<br>高精度・要ネット接続</span>
+          <span class="tab-sub">Real-ESRGAN 超解像<br>最高画質・2回目以降はオフライン可</span>
         </button>
       </div>
     </div>
@@ -325,6 +333,13 @@
             <option value="2">× 2</option>
             <option value="3">× 3</option>
             <option value="4" selected>× 4</option>
+          </select>
+        </div>
+        <div class="setting-group">
+          <label for="kindSelect">画像の種類（AI用）</label>
+          <select id="kindSelect" class="field">
+            <option value="photo" selected>写真・全般</option>
+            <option value="anime">イラスト・アニメ</option>
           </select>
         </div>
         <div class="setting-group">
@@ -368,7 +383,7 @@
       </div>
       <div class="progress-wrap" id="progressWrap">
         <div class="progress-bar-bg" role="progressbar" aria-labelledby="progressLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar"><div class="progress-bar-fill" id="progressFill"></div></div>
-        <div class="progress-label" id="progressLabel">処理中...</div>
+        <div class="progress-row"><div class="progress-label" id="progressLabel">処理中...</div><button type="button" class="btn-link" id="btnCancel">中止</button></div>
       </div>
       <div class="log" id="log" role="status" aria-live="polite">画像を選択してください...</div>
     </div>
@@ -387,6 +402,12 @@
         </div>
         <span class="label-before">Before</span>
         <span class="label-after">After</span>
+      </div>
+      <div class="zoom-row" role="group" aria-label="表示倍率">
+        <button type="button" class="zoom-btn active" data-zoom="0" aria-pressed="true">全体</button>
+        <button type="button" class="zoom-btn" data-zoom="1" aria-pressed="false">等倍</button>
+        <button type="button" class="zoom-btn" data-zoom="2" aria-pressed="false">2倍</button>
+        <span class="zoom-hint" id="zoomHint">等倍にすると細部を確認できます</span>
       </div>
       <div class="info-row">
         <div class="info-chip"><small>元画像</small><span id="origSize">—</span></div>
@@ -408,7 +429,7 @@
   <div class="wrap">
     <div class="f1">Image Enhancer</div>
     <div class="f2">画像はこの端末の中だけで処理され、外部に送信されません。</div>
-    <div class="f3">Canvas はオフラインでも動作</div>
+    <div class="f3">オフラインでも動作（AIは初回のみ通信）</div>
   </div>
 </footer>
 
@@ -423,8 +444,10 @@ let busy = false;       // 処理中フラグ
 /* ====== 端末ごとの学習（localStorage） ======
    GPUクラッシュ(白画面)はJSが動けないため、AI実行直前にbreadcrumbを保存し
    正常終了時に消す。次回起動時に残っていれば「前回未完走＝危険」と判断して上限を下げる。
-   スキーマ: { aiCrashPx(0=無), aiSafePx(0=無), attempt(null|{inPx,scale,ts}), crashes, history[] } */
-const LS_KEY='aie_learn_v1';
+   スキーマ: { aiCrashPx(0=無), aiSafePx(0=無), rate(AI速度 px/秒), noWebGPU, attempt(null|{inPx,scale,backend,ts}), crashes, history[] }
+   v2: AIエンジン刷新により、旧エンジンで学習した上限は引き継がない。 */
+const LS_KEY='aie_learn_v2';
+try{ localStorage.removeItem('aie_learn_v1'); }catch(_){}
 function lsLoad(){ try{ return JSON.parse(localStorage.getItem(LS_KEY))||{}; }catch(_){ return {}; } }
 function lsSave(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(learn)); }catch(_){} }
 let learn = lsLoad();
@@ -432,7 +455,6 @@ function aiCapFromLearn(){ return (learn.aiCrashPx>0) ? Math.floor(learn.aiCrash
 function recordOutcome(ok, inPx, scale, sec){
   if(ok){
     learn.aiSafePx=Math.max(learn.aiSafePx||0, inPx);
-    if(sec>40){ learn.aiCrashPx = learn.aiCrashPx>0 ? Math.min(learn.aiCrashPx, inPx) : Math.round(inPx*1.25); } // 遅すぎ→上限化
   }else if(inPx>0){
     learn.aiCrashPx = learn.aiCrashPx>0 ? Math.min(learn.aiCrashPx, inPx) : inPx;
   }
@@ -444,10 +466,11 @@ let _crashNotePx=0;
 function initLearn(){
   if(learn.attempt && learn.attempt.inPx){            // 前回AIが完走せず終了＝クラッシュ/中断
     const px=learn.attempt.inPx;
-    learn.aiCrashPx = learn.aiCrashPx>0 ? Math.min(learn.aiCrashPx, px) : px;
+    // WebGPUで落ちた時はまず方式をWebGLへ戻す。WebGLでも落ちた時だけ画像サイズの上限を下げる。
+    if(learn.attempt.backend==='webgpu') learn.noWebGPU=true;
+    else { learn.aiCrashPx = learn.aiCrashPx>0 ? Math.min(learn.aiCrashPx, px) : px; _crashNotePx=px; }
     learn.crashes=(learn.crashes||0)+1;
     learn.attempt=null; lsSave();
-    _crashNotePx=px;
   }
 }
 initLearn();
@@ -459,7 +482,7 @@ function selectMode(mode) {
   document.getElementById('tabAI').classList.toggle('active', mode==='ai');
   document.getElementById('tabCanvas').setAttribute('aria-pressed', String(mode==='canvas'));
   document.getElementById('tabAI').setAttribute('aria-pressed', String(mode==='ai'));
-  setLog(mode==='canvas'?'🎨 Canvasモード（高速・確実）に設定':'🤖 AIモード（ESRGAN ×2/×3/×4）に設定');
+  setLog(mode==='canvas'?'🎨 Canvasモード（高速・確実）に設定':'🤖 AIモード（Real-ESRGAN）に設定');
 }
 
 /* ====== Upload ====== */
@@ -535,208 +558,249 @@ function encodeCanvas(canvas,fmt){
   }
   return toBlobP(canvas,fmt,fmt==='image/png'?undefined:0.95);
 }
-/* ====== スクリプト読込（Cache Storage 優先） ======
-   改良A: 2回目以降のAIモード起動を高速化する。
-   tf.min.js(約1.1MB) + upscaler.min.js(約50KB) + モデル定義(1.4KB) の計約1.2MBを
-   Cache Storage に保存し、次回以降はネットを介さず即座に実行する。
-   sw.js は変更せず window 側だけで完結させている。
-   注意: モデル重み(models/xN/*.bin 約900KB)は UpscalerJS が内部で fetch するため
-   ここは通らない。重みは従来どおりブラウザのHTTPキャッシュに任せる。 */
-const AIE_CACHE='ai-enhancer-models-v1';
-function _runScript(text,id){
-  const s=document.createElement('script');
-  s.id=id; s.textContent=text;
-  document.head.appendChild(s);
-}
-async function loadScript(src,id){
-  if(document.getElementById(id)) return;
-  // ① Cache Storage にあれば通信せず実行
-  if(window.caches){
-    try{
-      const c=await caches.open(AIE_CACHE);
-      const hit=await c.match(src);
-      if(hit){ _runScript(await hit.text(), id); return; }
-      // ② 無ければ取得 → 本文をキャッシュしてから実行
-      const res=await fetch(src);
-      if(res && res.ok){
-        try{ await c.put(src, res.clone()); }catch(_){}
-        _runScript(await res.text(), id);
-        return;
-      }
-    }catch(_){ /* Cache Storage 不可の環境は下の従来方式へ */ }
-  }
-  // ③ 従来方式（Cache Storage 非対応・CORS失敗時のフォールバック）
-  return new Promise((res,rej)=>{
-    if(document.getElementById(id)){res();return}
-    const s=document.createElement('script');s.id=id;s.src=src;
-    s.onload=res;s.onerror=()=>rej(new Error('スクリプト読込失敗: '+src));
+/* ====== スクリプト読込 ======
+   AI用ファイルはすべて同一オリジンに同梱。保存（2回目以降の高速化・オフライン）は sw.js が担当する。 */
+const _scripts={};
+function loadScript(src){
+  return _scripts[src]||(_scripts[src]=new Promise((res,rej)=>{
+    const s=document.createElement('script'); s.src=src; s.onload=res;
+    s.onerror=()=>{ delete _scripts[src]; s.remove(); rej(new Error('AIライブラリを読み込めません（初回はネット接続が必要です）')); };
     document.head.appendChild(s);
-  });
+  }));
 }
+// iPhone等の広色域（Display P3）写真か。ICCプロファイル名をファイル先頭から探す。
+async function isWideGamut(file){
+  try{
+    const t=new TextDecoder('latin1').decode(await file.slice(0,262144).arrayBuffer());
+    if(!/D\0?i\0?s\0?p\0?l\0?a\0?y\0? \0?P\0?3/.test(t)) return false;
+    const g=makeCanvas(1,1).getContext('2d',{colorSpace:'display-p3'});
+    return !!(g&&g.getContextAttributes&&g.getContextAttributes().colorSpace==='display-p3');
+  }catch(_){ return false; }
+}
+// 元画像の画素を取り出す。端末のCanvas上限を超える写真（48MP等）は上限まで縮めてから読む。
+async function readSource(maxPx){
+  const img=await loadImage(beforeURL), W0=img.naturalWidth, H0=img.naturalHeight, lim=canvasLimit();
+  const f=Math.min(1, Math.sqrt(Math.min(maxPx||Infinity,lim.area)/(W0*H0)));
+  const W=Math.max(1,Math.floor(W0*f)), H=Math.max(1,Math.floor(H0*f)), cs=await isWideGamut(originalFile)?'display-p3':'srgb';
+  const g=makeCanvas(W,H).getContext('2d',{willReadFrequently:true,colorSpace:cs});
+  g.imageSmoothingQuality='high'; g.drawImage(img,0,0,W,H);
+  document.getElementById('origSize').textContent=`${W0} × ${H0} px`;
+  const src=g.getImageData(0,0,W,H).data; g.canvas.width=g.canvas.height=0;   // iOSはCanvasメモリの解放が遅いので明示
+  let alpha=false; for(let i=3;i<src.length;i+=4) if(src[i]!==255){ alpha=true; break; }
+  return {src,W,H,W0,H0,cs,alpha};
+}
+function pixelsToBlob(px,W,H,cs,fmt){
+  const c=makeCanvas(W,H), g=c.getContext('2d',{colorSpace:cs});
+  g.putImageData(cs==='srgb'?new ImageData(px,W,H):new ImageData(px,W,H,{colorSpace:cs}),0,0);
+  return encodeCanvas(c,fmt).finally(()=>{ c.width=c.height=0; });
+}
+const extOf=fmt=>fmt==='image/jpeg'?'jpg':fmt==='image/webp'?'webp':'png';
 
 /* ====== iOS/ブラウザ Canvas 上限対策 ======
    iOS Safari は総面積 約16.7M px・1辺 約4096px が上限。超えると出力が空になるため安全側にクランプ */
 const MAX_AREA = 16777216, MAX_SIDE = 4096;
-function safeSize(W,H,scale){
+// メモリに余裕のあるPCだけ上限を広げる（最大 約6400万画素・1辺8192px）
+function canvasLimit(){ const p=deviceProfile(); return !p.mobile&&p.mem>=8 ? {area:67108864,side:8192} : {area:MAX_AREA,side:MAX_SIDE}; }
+function safeSize(W,H,scale,lim){
+  const area=lim?lim.area:MAX_AREA, side=lim?lim.side:MAX_SIDE;
   let oW=Math.round(W*scale), oH=Math.round(H*scale), f=1;
-  if(Math.max(oW,oH)>MAX_SIDE) f=Math.min(f, MAX_SIDE/Math.max(oW,oH));
-  if(oW*oH*f*f>MAX_AREA)       f=Math.min(f, Math.sqrt(MAX_AREA/(oW*oH)));
+  if(Math.max(oW,oH)>side) f=Math.min(f, side/Math.max(oW,oH));
+  if(oW*oH*f*f>area)       f=Math.min(f, Math.sqrt(area/(oW*oH)));
   if(f<1){oW=Math.max(1,Math.floor(oW*f));oH=Math.max(1,Math.floor(oH*f));}
   return {oW,oH,capped:f<1};
 }
 
-/* ====== 画像処理コア（Worker と インラインで共用） ====== */
+/* ====== 画像処理コア（Worker と インラインで共用） ======
+   画像を横長の帯に分け、帯ごとに独立して処理できる形にしてある（複数コアで並列・省メモリ）。
+   どの帯分割でも結果は1画素も変わらない（tests/core.test.mjs で検証）。 */
 function lanczos(x,a){ if(x===0)return 1; if(x<=-a||x>=a)return 0; const px=Math.PI*x; return a*Math.sin(px)*Math.sin(px/a)/(px*px); }
 function buildWeights(srcLen,dstLen,a){
   // 縮小時（出力上限で元より小さくなる時）は窓を scale 倍に広げてローパスを掛ける。
   // 広げないと高周波が折り返してモアレ・ギザギザになる（48MP写真などで発生）。
-  const scale=srcLen/dstLen, fs=Math.max(1,scale), sup=a*fs, out=new Array(dstLen);
-  for(let i=0;i<dstLen;i++){
-    const center=(i+0.5)*scale-0.5, lf=Math.floor(center-sup)+1, rt=Math.floor(center+sup);
-    const idx=[],w=[]; let sum=0;
-    for(let j=lf;j<=rt;j++){ const ww=lanczos((center-j)/fs,a); if(ww===0)continue; const c=j<0?0:(j>=srcLen?srcLen-1:j); idx.push(c); w.push(ww); sum+=ww; }
-    for(let k=0;k<w.length;k++) w[k]/=sum;
-    out[i]={idx,w};
+  const scale=srcLen/dstLen, fs=Math.max(1,scale), sup=a*fs, cnt=Math.ceil(2*sup)+1;
+  const idx=new Int32Array(dstLen*cnt), w=new Float32Array(dstLen*cnt);
+  for(let i=0,o=0;i<dstLen;i++,o+=cnt){
+    const center=(i+0.5)*scale-0.5, lf=Math.floor(center-sup)+1; let sum=0;
+    for(let k=0;k<cnt;k++){ const j=lf+k, v=lanczos((center-j)/fs,a); idx[o+k]=j<0?0:(j>=srcLen?srcLen-1:j); w[o+k]=v; sum+=v; }
+    for(let k=0;k<cnt;k++) w[o+k]/=sum;
+  }
+  return {idx,w,cnt,up:scale<1};
+}
+// ノイズ除去: バイラテラル（色の近い画素だけ平均）。輪郭を残してザラつきとJPEGの滲みだけ均す。
+function denoiseEdge(src,W,H,level){
+  if(level<=0) return src;
+  const sig=[0,10,18,28][level], R=level>1?3:2, out=new Uint8ClampedArray(src.length);
+  const lut=new Float32Array(1024); for(let i=0;i<1024;i++) lut[i]=Math.exp(-(i*i)/(2*9*sig*sig));   // i=|dR|+|dG|+|dB|
+  const dx=[],dy=[],sw=[]; for(let y=-R;y<=R;y++) for(let x=-R;x<=R;x++) if(x*x+y*y<=R*R+1){ dx.push(x); dy.push(y); sw.push(Math.exp(-(x*x+y*y)/(2*R*R*0.45))); }
+  const n=dx.length;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const o=(y*W+x)*4, r0=src[o], g0=src[o+1], b0=src[o+2]; let r=0,g=0,b=0,s=0;
+    for(let k=0;k<n;k++){
+      let xx=x+dx[k], yy=y+dy[k]; xx=xx<0?0:xx>=W?W-1:xx; yy=yy<0?0:yy>=H?H-1:yy;
+      const i=(yy*W+xx)*4, p=src[i], q=src[i+1], t=src[i+2];
+      const v=sw[k]*lut[(p>r0?p-r0:r0-p)+(q>g0?q-g0:g0-q)+(t>b0?t-b0:b0-t)];
+      r+=p*v; g+=q*v; b+=t*v; s+=v;
+    }
+    out[o]=r/s; out[o+1]=g/s; out[o+2]=b/s; out[o+3]=src[o+3];
   }
   return out;
 }
-function resizeSeparable(src,W,H,oW,oH,a,prog){
-  const wx=buildWeights(W,oW,a), wy=buildWeights(H,oH,a);
-  const tmp=new Float32Array(oW*H*4);
-  for(let y=0;y<H;y++){
-    const row=y*W*4;
-    for(let x=0;x<oW;x++){
-      const ww=wx[x], idx=ww.idx, w=ww.w; let r=0,g=0,b=0,al=0;
-      for(let k=0;k<w.length;k++){ const i=row+idx[k]*4, q=w[k]; r+=src[i]*q;g+=src[i+1]*q;b+=src[i+2]*q;al+=src[i+3]*q; }
-      const o=(y*oW+x)*4; tmp[o]=r;tmp[o+1]=g;tmp[o+2]=b;tmp[o+3]=al;
-    }
-    if(prog&&(y&31)===0)prog(0.5*y/H);
-  }
-  const dst=new Uint8ClampedArray(oW*oH*4);
-  for(let y=0;y<oH;y++){
-    const ww=wy[y], idx=ww.idx, w=ww.w;
-    for(let x=0;x<oW;x++){
+const RING=0.25;   // 輪郭の白黒フチ（リンギング）の許容量。0=完全除去 1=素のLanczos
+// 出力の y0〜y1 行を作るのに必要な元画像の行範囲
+function srcRows(H,oH,y0,y1,sharp,denoise){
+  const m=sharp>0?4:0, r=H/oH, sup=3*Math.max(1,r)+2, d=denoise>0?3:0;
+  return [Math.max(0,Math.floor((y0-m)*r-sup)-d), Math.min(H,Math.ceil((y1+m)*r+sup)+d)];
+}
+function enhanceRows(d,prog){
+  const {W,H,sy0,oW,oH,y0,y1,sharp,alpha}=d, sh=d.src.length/(W*4);
+  const src=denoiseEdge(d.src,W,sh,d.denoise), C=alpha?4:3;
+  const wx=buildWeights(W,oW,3), wy=buildWeights(H,oH,3), m=sharp>0?4:0;
+  const Y0=Math.max(0,y0-m), Y1=Math.min(oH,y1+m), oh=Y1-Y0, nx=wx.cnt, ny=wy.cnt;
+  let r0=H, r1=0;
+  for(let k=Y0*ny;k<Y1*ny;k++){ const v=wy.idx[k]; if(v<r0)r0=v; if(v>r1)r1=v; }
+  // 横方向（1行ずつ。4チャンネル固定で展開して高速化）
+  const line=new Float32Array(W*4), tmp=new Float32Array((r1-r0+1)*oW*C), xi=wx.idx, xw=wx.w, up=wx.up;
+  const lim=(v,p,q)=>{ const lo=p<q?p:q, hi=p<q?q:p; return v<lo?lo+(v-lo)*RING:v>hi?hi+(v-hi)*RING:v; };
+  for(let y=r0;y<=r1;y++){
+    const s0=(y-sy0)*W*4;
+    if(alpha) for(let i=0;i<W*4;i+=4){ const a=src[s0+i+3], q=a/255; line[i]=src[s0+i]*q; line[i+1]=src[s0+i+1]*q; line[i+2]=src[s0+i+2]*q; line[i+3]=a; }  // 透明部分の色が縁に滲まないよう乗算済みで補間
+    else for(let i=0;i<W*4;i++) line[i]=src[s0+i];
+    let o=(y-r0)*oW*C;
+    for(let x=0,t=0;x<oW;x++,t+=nx,o+=C){
       let r=0,g=0,b=0,al=0;
-      for(let k=0;k<w.length;k++){ const i=(idx[k]*oW+x)*4, q=w[k]; r+=tmp[i]*q;g+=tmp[i+1]*q;b+=tmp[i+2]*q;al+=tmp[i+3]*q; }
-      const o=(y*oW+x)*4; dst[o]=r;dst[o+1]=g;dst[o+2]=b;dst[o+3]=al;
-    }
-    if(prog&&(y&31)===0)prog(0.5+0.5*y/oH);
-  }
-  return dst;
-}
-function boxBlurSep(src,W,H,r){
-  if(r<=0)return src;
-  const d=Math.min(r,4), win=2*d+1;
-  const tmp=new Uint8ClampedArray(src.length), out=new Uint8ClampedArray(src.length);
-  for(let y=0;y<H;y++){ const row=y*W*4;
-    for(let c=0;c<4;c++){ let sum=0;
-      for(let k=-d;k<=d;k++){ const xx=Math.min(W-1,Math.max(0,k)); sum+=src[row+xx*4+c]; }
-      for(let x=0;x<W;x++){ tmp[row+x*4+c]=sum/win;
-        const xi=Math.min(W-1,x+d+1), xo=Math.max(0,x-d); sum+=src[row+xi*4+c]-src[row+xo*4+c]; }
+      for(let k=t;k<t+nx;k++){ const i=xi[k]*4, q=xw[k]; r+=line[i]*q; g+=line[i+1]*q; b+=line[i+2]*q; if(alpha) al+=line[i+3]*q; }
+      if(up){ const p=xi[t+2]*4, q=xi[t+3]*4; r=lim(r,line[p],line[q]); g=lim(g,line[p+1],line[q+1]); b=lim(b,line[p+2],line[q+2]); if(alpha) al=lim(al,line[p+3],line[q+3]); }
+      tmp[o]=r; tmp[o+1]=g; tmp[o+2]=b; if(alpha) tmp[o+3]=al;
     }
   }
-  for(let x=0;x<W;x++){
-    for(let c=0;c<4;c++){ let sum=0;
-      for(let k=-d;k<=d;k++){ const yy=Math.min(H-1,Math.max(0,k)); sum+=tmp[(yy*W+x)*4+c]; }
-      for(let y=0;y<H;y++){ out[(y*W+x)*4+c]=sum/win;
-        const yi=Math.min(H-1,y+d+1), yo=Math.max(0,y-d); sum+=tmp[(yi*W+x)*4+c]-tmp[(yo*W+x)*4+c]; }
+  prog&&prog(.4);
+  // 縦方向
+  const n=oW*C, img=new Float32Array(oh*n);
+  for(let y=0;y<oh;y++){
+    const t=(Y0+y)*ny, b=y*n;
+    for(let k=0;k<ny;k++){ const q=wy.w[t+k]; if(q===0) continue; const a=(wy.idx[t+k]-r0)*n; for(let i=0;i<n;i++) img[b+i]+=tmp[a+i]*q; }
+    if(wy.up){ const a=(wy.idx[t+2]-r0)*n, c=(wy.idx[t+3]-r0)*n;
+      for(let i=0;i<n;i++){ const p=tmp[a+i], q=tmp[c+i], lo=p<q?p:q, hi=p<q?q:p, v=img[b+i]; if(v<lo) img[b+i]=lo+(v-lo)*RING; else if(v>hi) img[b+i]=hi+(v-hi)*RING; } }
+  }
+  prog&&prog(.75);
+  return finishRows(img,oW,oh,C,sharp,y0-Y0,y1-y0);
+}
+// 仕上げ: 輝度だけを強調（色のフチを出さない）し、行き過ぎは周囲3×3の明暗の範囲に抑える
+function finishRows(img,W,h,C,sharp,skip,rows){
+  const out=new Uint8ClampedArray(W*rows*4), on=sharp>0, n=W*h;
+  const Y=new Float32Array(on?n:0), B=new Float32Array(on?n:0), lo=new Float32Array(W+2), hi=new Float32Array(W+2);
+  if(on){
+    for(let i=0,o=0;i<n;i++,o+=C) Y[i]=.299*img[o]+.587*img[o+1]+.114*img[o+2];
+    // ガウスぼかし σ=1（7タップ・左右対称なので4係数）
+    const e=i=>Math.exp(-i*i/2), t=1+2*(e(1)+e(2)+e(3)), k0=1/t, k1=e(1)/t, k2=e(2)/t, k3=e(3)/t;
+    const T=new Float32Array(n), L=new Float32Array(W+6);
+    for(let y=0,b=0;y<h;y++,b+=W){
+      for(let x=0;x<W;x++) L[x+3]=Y[b+x];
+      L[0]=L[1]=L[2]=L[3]; L[W+3]=L[W+4]=L[W+5]=L[W+2];
+      for(let x=0;x<W;x++) T[b+x]=L[x+3]*k0+(L[x+2]+L[x+4])*k1+(L[x+1]+L[x+5])*k2+(L[x]+L[x+6])*k3;
+    }
+    const at=y=>(y<0?0:y>=h?h-1:y)*W;
+    for(let y=0;y<h;y++){
+      const b=y*W,u1=at(y-1),u2=at(y-2),u3=at(y-3),d1=at(y+1),d2=at(y+2),d3=at(y+3);
+      for(let x=0;x<W;x++) B[b+x]=T[b+x]*k0+(T[u1+x]+T[d1+x])*k1+(T[u2+x]+T[d2+x])*k2+(T[u3+x]+T[d3+x])*k3;
     }
   }
-  return out;
-}
-function gaussBlurSep(src,W,H,sigma){
-  if(sigma<=0)return src;
-  const r=Math.max(1,Math.ceil(sigma*2.5)), k=[]; let s=0;
-  for(let i=-r;i<=r;i++){ const v=Math.exp(-i*i/(2*sigma*sigma)); k.push(v); s+=v; }
-  for(let i=0;i<k.length;i++)k[i]/=s;
-  const tmp=new Float32Array(src.length), out=new Float32Array(src.length);
-  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ let r0=0,g0=0,b0=0;
-    for(let j=-r;j<=r;j++){ const nx=Math.min(W-1,Math.max(0,x+j)), i=(y*W+nx)*4, w=k[j+r]; r0+=src[i]*w;g0+=src[i+1]*w;b0+=src[i+2]*w; }
-    const o=(y*W+x)*4; tmp[o]=r0;tmp[o+1]=g0;tmp[o+2]=b0;tmp[o+3]=src[o+3];
-  }
-  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ let r0=0,g0=0,b0=0;
-    for(let j=-r;j<=r;j++){ const ny=Math.min(H-1,Math.max(0,y+j)), i=(ny*W+x)*4, w=k[j+r]; r0+=tmp[i]*w;g0+=tmp[i+1]*w;b0+=tmp[i+2]*w; }
-    const o=(y*W+x)*4; out[o]=r0;out[o+1]=g0;out[o+2]=b0;out[o+3]=tmp[o+3];
-  }
-  return out;
-}
-function unsharp(src,W,H,amount,radius){
-  if(amount<=0)return src;
-  const b=gaussBlurSep(src,W,H,radius), out=new Uint8ClampedArray(src.length);
-  for(let i=0;i<src.length;i+=4){
-    out[i]=src[i]+amount*(src[i]-b[i]);
-    out[i+1]=src[i+1]+amount*(src[i+1]-b[i+1]);
-    out[i+2]=src[i+2]+amount*(src[i+2]-b[i+2]);
-    out[i+3]=src[i+3];
+  for(let y=0;y<rows;y++){
+    const c=(y+skip)*W, u=y+skip>0?c-W:c, d=y+skip<h-1?c+W:c;
+    if(on){ for(let x=0;x<W;x++){ const a=Y[u+x],b=Y[c+x],e=Y[d+x]; let l=a<b?a:b, m=a<b?b:a; if(e<l)l=e; if(e>m)m=e; lo[x+1]=l; hi[x+1]=m; }
+      lo[0]=lo[1]; hi[0]=hi[1]; lo[W+1]=lo[W]; hi[W+1]=hi[W]; }
+    for(let x=0,i=c*C,o=y*W*4;x<W;x++,i+=C,o+=4){
+      let e=0;
+      if(on){
+        const v=Y[c+x]; let l=lo[x], m=hi[x];
+        if(lo[x+1]<l)l=lo[x+1]; if(lo[x+2]<l)l=lo[x+2]; if(hi[x+1]>m)m=hi[x+1]; if(hi[x+2]>m)m=hi[x+2];
+        const q=(m-l)*.35+2; e=sharp*(v-B[c+x]); if(e>m-v+q) e=m-v+q; else if(e<l-v-q) e=l-v-q;
+      }
+      if(C===3){ out[o]=img[i]+e; out[o+1]=img[i+1]+e; out[o+2]=img[i+2]+e; out[o+3]=255; }
+      else { const al=img[i+3], q=al>.5?255/al:0; e*=al/255; out[o]=(img[i]+e)*q; out[o+1]=(img[i+1]+e)*q; out[o+2]=(img[i+2]+e)*q; out[o+3]=al; }
+    }
   }
   return out;
 }
 
 /* ====== Worker（インラインBlob・上記コアを再利用） ====== */
-const WORKER_SRC = [lanczos,buildWeights,resizeSeparable,boxBlurSep,gaussBlurSep,unsharp]
-  .map(f=>f.toString()).join('\n') + `
+const WORKER_SRC = `const RING=${RING};\n`+[lanczos,buildWeights,denoiseEdge,enhanceRows,finishRows].map(f=>f.toString()).join('\n')+`
 self.onmessage=function(e){
-  var d=e.data; var src=new Uint8ClampedArray(d.buf);
-  try{
-    if(d.denoise>0) src=boxBlurSep(src,d.W,d.H,d.denoise);
-    self.postMessage({type:'p',pct:10});
-    var dst=resizeSeparable(src,d.W,d.H,d.oW,d.oH,d.a,function(p){ self.postMessage({type:'p',pct:10+Math.round(p*72)}); });
-    if(d.sharp>0) dst=unsharp(dst,d.oW,d.oH,d.sharp,1.0);
-    self.postMessage({type:'p',pct:100});
-    self.postMessage({type:'done',buf:dst.buffer,oW:d.oW,oH:d.oH},[dst.buffer]);
+  var d=e.data;
+  try{ var out=enhanceRows(d,function(p){ self.postMessage({type:'p',p:p}); });
+    self.postMessage({type:'done',y0:d.y0,out:out},[out.buffer]);
   }catch(err){ self.postMessage({type:'err',msg:String(err&&err.message||err)}); }
 };`;
-
-function runPipeline(d,onPct){
-  return new Promise((resolve,reject)=>{
-    let w=null;
-    try{ const wu=URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'})); w=new Worker(wu); URL.revokeObjectURL(wu); }catch(_){ w=null; }
-    if(w){
-      w.onmessage=ev=>{
-        const m=ev.data;
-        if(m.type==='p'){ onPct&&onPct(m.pct); }
-        else if(m.type==='done'){ w.terminate(); resolve(m); }
-        else if(m.type==='err'){ w.terminate(); reject(new Error(m.msg)); }
-      };
-      w.onerror=e=>{ w.terminate(); reject(new Error('Worker内エラー: '+(e.message||''))); };
-      w.postMessage(d,[d.buf]);
-    }else{
-      // フォールバック（Worker不可）: メインスレッドで実行
-      try{
-        let src=new Uint8ClampedArray(d.buf);
-        if(d.denoise>0) src=boxBlurSep(src,d.W,d.H,d.denoise);
-        onPct&&onPct(10);
-        let dst=resizeSeparable(src,d.W,d.H,d.oW,d.oH,d.a,p=>onPct&&onPct(10+Math.round(p*72)));
-        if(d.sharp>0) dst=unsharp(dst,d.oW,d.oH,d.sharp,1.0);
-        onPct&&onPct(100);
-        resolve({buf:dst.buffer,oW:d.oW,oH:d.oH});
-      }catch(e){reject(e);}
-    }
-  });
+function abortError(){ return new DOMException('中止しました','AbortError'); }
+/* 帯に分けて複数のWorkerで同時に処理し、1枚に組み立てる。
+   d={src,W,H,oW,oH,denoise,sharp,alpha} → Uint8ClampedArray(oW*oH*4) */
+async function runPipeline(d,onPct,signal){
+  const cores=navigator.hardwareConcurrency||2, n=Math.max(1,Math.min(deviceProfile().mobile?4:8,cores-1));
+  // 1帯の作業メモリが約64MBを超えないようにする
+  const rows=Math.max(16,Math.min(Math.ceil(d.oH/(n*3)),Math.floor(4e6/d.oW))), jobs=[];
+  for(let y=0;y<d.oH;y+=rows) jobs.push([y,Math.min(d.oH,y+rows)]);
+  const dst=new Uint8ClampedArray(d.oW*d.oH*4), total=jobs.length;
+  const make=([y0,y1])=>{ const [a,b]=srcRows(d.H,d.oH,y0,y1,d.sharp,d.denoise);
+    return {...d,src:d.src.slice(a*d.W*4,b*d.W*4),sy0:a,y0,y1}; };
+  let done=0; const part=new Map();
+  const report=()=>{ let v=done; part.forEach(p=>v+=p); onPct&&onPct(Math.round(100*v/total)); };
+  const workers=[];
+  try{ const u=URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'}));
+    for(let i=0;i<Math.min(n,total);i++) workers.push(new Worker(u)); setTimeout(()=>URL.revokeObjectURL(u),10000);
+  }catch(_){}
+  if(!workers.length){   // Worker不可の環境: メインスレッドで1帯ずつ
+    for(const j of jobs){ if(signal&&signal.aborted) throw abortError(); dst.set(enhanceRows(make(j)),j[0]*d.oW*4); done++; report(); await delay(0); }
+    return dst;
+  }
+  let onAbort;
+  try{
+    await new Promise((resolve,reject)=>{
+      onAbort=()=>reject(abortError());
+      if(signal){ if(signal.aborted) return onAbort(); signal.addEventListener('abort',onAbort); }
+      let next=0;
+      const feed=w=>{ if(next>=total) return; const m=make(jobs[next++]); w.postMessage(m,[m.src.buffer]); };
+      workers.forEach(w=>{
+        w.onmessage=ev=>{ const m=ev.data;
+          if(m.type==='p'){ part.set(w,m.p); report(); }
+          else if(m.type==='done'){ dst.set(m.out,m.y0*d.oW*4); part.delete(w); done++; report(); done===total?resolve():feed(w); }
+          else reject(new Error(m.msg)); };
+        w.onerror=e=>reject(new Error('Worker内エラー: '+(e.message||'')));
+        feed(w);
+      });
+    });
+  }finally{ workers.forEach(w=>w.terminate()); signal&&signal.removeEventListener('abort',onAbort); }
+  return dst;
 }
 
 /* ====== Main Process ====== */
-async function runEnhance(){
+let aborter=null;
+document.getElementById('btnCancel').addEventListener('click',()=>{ if(aborter){ aborter.abort(); setProgress(0,'中止しています...'); } });
+async function runEnhance(auto){
   if(!originalFile||busy)return;
+  aborter=new AbortController(); const signal=aborter.signal; let lock=null;
   busy=true; document.body.classList.add('is-busy');
   document.getElementById('btnProcess').disabled=true;
   document.getElementById('btnAuto').disabled=true;
   document.getElementById('progressWrap').classList.add('show');
   document.getElementById('resultSection').classList.remove('show');
   setProgress(0,'準備中...');
+  // 処理中の自動スリープを防ぐ（許可を待たずに処理を始める）
+  try{ navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{ busy?lock=l:l.release(); }).catch(()=>{}); }catch(_){}
   try{
     const scale=parseInt(document.getElementById('scaleSelect').value);
     const sharp=parseFloat(document.getElementById('sharpAmt').value);
     const denoise=parseInt(document.getElementById('denoiseSelect').value);
     const fmt=document.getElementById('fmtSelect').value;
-    if(currentMode==='ai') await processAI(scale,sharp,denoise,fmt);
-    else await processCanvas(scale,sharp,denoise,fmt);
+    if(currentMode==='ai') await processAI(scale,sharp,denoise,fmt,signal,auto===true);
+    else await processCanvas(scale,sharp,denoise,fmt,signal);
   }catch(e){
+    if(e.name==='AbortError'){ setLog('⏹ 処理を中止しました','warn'); return; }
     console.error(e);
     setLog('❌ エラー: '+e.message,'err');
     setProgress(0,'エラー');
   }finally{
-    busy=false; document.body.classList.remove('is-busy');
+    try{ lock&&lock.release(); }catch(_){}
+    aborter=null; busy=false; document.body.classList.remove('is-busy');
     document.getElementById('btnProcess').disabled=false;
     document.getElementById('btnAuto').disabled=false;
     document.getElementById('progressWrap').classList.remove('show');
@@ -746,7 +810,7 @@ async function runEnhance(){
    倍率・シャープ・ノイズ低減・出力形式を localStorage に保存し次回起動時に復元する。
    「おまかせ画質」の自動判定ロジック自体は不変で、手動変更した値だけを記憶する。 */
 const PREFS_KEY='aie_prefs';
-const PREF_IDS=['scaleSelect','sharpAmt','denoiseSelect','fmtSelect'];
+const PREF_IDS=['scaleSelect','kindSelect','sharpAmt','denoiseSelect','fmtSelect'];
 function savePrefs(){
   try{
     const o={};
@@ -797,30 +861,25 @@ function deviceProfile(){
   const mem=navigator.deviceMemory||0; // GB（iOSはundefined→0）
   return (_devProf={iOS,mobile,webgl,mem});
 }
-// AIを許可する入力px上限（WebGL必須・モバイルは保守的・高メモリPCは緩め）。
-// おまかせ判定と実処理(processAI)で同じ値を使う（以前は別々で、判定後に入力が勝手に縮んでいた）。
-function deviceAICap(p){ p=p||deviceProfile(); return !p.webgl ? 0 : p.mobile ? 600000 : (p.mem>=8 ? 1600000 : 1000000); }
+// AIを許可する入力px上限。タイル処理でメモリ使用は一定なので、実質は待ち時間の上限。
+function deviceAICap(p){ p=p||deviceProfile(); return !(p.webgl||navigator.gpu) ? 0 : p.mobile ? 4000000 : 16000000; }
+const AUTO_SEC=60;   // おまかせで許容するAIの処理時間（秒）
 function autoDecide(W,H){
-  const prof=deviceProfile(), {mobile,webgl}=prof;
-  const px=W*H;
-  const heuristicCap = deviceAICap(prof);
-  const aiCapPx = Math.min(heuristicCap, aiCapFromLearn());
-  let mode,scale,sharp,denoise,reason;
-  if(px>0 && px<=aiCapPx){
-    mode='ai'; sharp=1.0; denoise=0;
-    if(px<=160000) scale=4;        // ≲400×400
-    else if(px<=400000) scale=3;   // ≲630×630
-    else scale=2;
-    if(mobile) scale=Math.min(scale,2);          // モバイルは×2上限で安全側
-    reason=`AIモード ×${scale}（ESRGAN）— 入力 ${W}×${H}px・${mobile?'モバイル安全設定':'PC設定'}`;
+  const prof=deviceProfile(), {mobile}=prof, px=W*H;
+  // この端末の実測速度があればそれで、初回は端末の種類で控えめに見積もる
+  const speedCap = learn.rate>0 ? learn.rate*AUTO_SEC : (mobile?600000:1600000);
+  const cap=Math.min(deviceAICap(prof), aiCapFromLearn(), speedCap);
+  let mode,scale,sharp,denoise=0,reason;
+  if(px>0 && px<=cap){
+    mode='ai'; sharp=0;                          // 新モデルは追加シャープ不要（掛けると不自然になる）
+    const k=mobile?.6:1;                         // 計算量は倍率によらず同じ。倍率は出力の大きさで決める
+    scale = px<=500000*k ? 4 : px<=1100000*k ? 3 : 2;
+    reason=`AIモード ×${scale}（Real-ESRGAN）— 入力 ${W}×${H}px`+(learn.rate>0?`・予想 約${Math.max(1,Math.round(px/learn.rate))}秒`:'');
   }else{
-    mode='canvas'; sharp=1.5; denoise=0;   // 実測: 事前ぼかし(弱)は無劣化/JPEG画像で-0.7〜-4dB → 使わない
-    scale = px<=500000 ? 4 : 2;                  // 小さければ×4、大きければ×2
-    reason = !webgl
-      ? `Canvasモード ×${scale}（WebGL非対応のためAIは不使用・確実動作）`
-      : (aiCapFromLearn()<heuristicCap
-          ? `Canvasモード ×${scale}（学習: この端末はAIで負荷大のため安全側・確実動作）`
-          : `Canvasモード ×${scale}（入力 ${W}×${H}px が大きめ → 高速・無クラッシュ優先）`);
+    mode='canvas'; sharp=1.5;                    // 実測: ノイズの無い画像に事前のノイズ除去は不要
+    scale = px<=500000 ? 4 : 2;
+    reason = deviceAICap(prof)===0 ? `Canvasモード ×${scale}（GPUが使えないため）`
+      : `Canvasモード ×${scale}（入力 ${W}×${H}px はAIだと${AUTO_SEC}秒を超える見込み → 高速処理を優先）`;
   }
   if(isFinite(aiCapFromLearn())) reason += `（学習上限≈${Math.round(aiCapFromLearn()/1000)}k px）`;
   return {mode,scale,sharp,denoise,reason};
@@ -840,166 +899,110 @@ async function autoEnhance(){
   lastDecision = `おまかせ → ${d.reason}`;
   setLog(`🪄 おまかせ判定 → ${d.reason}`,'success');
   await delay(300);
-  await runEnhance();
+  await runEnhance(true);
 }
 
 /* ====== Canvas Mode ====== */
-async function processCanvas(scale,sharpAmt,denoiseLv,fmt){
+async function processCanvas(scale,sharpAmt,denoiseLv,fmt,signal){
   const t0=performance.now();
   setLog('🎨 Canvas処理開始...','warn');
-  const imgEl=await loadImage(beforeURL);
-  const W=imgEl.naturalWidth,H=imgEl.naturalHeight;
-  document.getElementById('origSize').textContent=`${W} × ${H} px`;
-
-  const {oW,oH,capped}=safeSize(W,H,scale);
-  if(capped) setLog(`⚠️ 出力が端末の上限を超えるため ${oW}×${oH}px に自動調整しました（iOS安全化）`,'warn');
-
-  setProgress(5,'ソース読み込み中...');
-  const sc=makeCanvas(W,H);
-  sc.getContext('2d',{willReadFrequently:true}).drawImage(imgEl,0,0);
-  const sdata=sc.getContext('2d').getImageData(0,0,W,H);
-
-  setProgress(10, denoiseLv>0?`ノイズ除去＋Lanczos-3 補間中...`:'Lanczos-3 補間中...');
-  const res=await runPipeline(
-    {buf:sdata.data.buffer,W,H,oW,oH,denoise:denoiseLv,sharp:sharpAmt,a:3},
-    pct=>setProgress(pct, pct<82?`Lanczos-3 補間 ${pct}%`:(sharpAmt>0?'アンシャープマスク適用中...':'仕上げ中...'))
-  );
-
-  setProgress(98,'出力生成中...');
-  const out=makeCanvas(res.oW,res.oH);
-  out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(res.buf),res.oW,res.oH),0,0);
-  const ext=fmt==='image/jpeg'?'jpg':fmt==='image/webp'?'webp':'png';
-  const blob=await encodeCanvas(out,fmt);
-  const elapsed=((performance.now()-t0)/1000).toFixed(1);
+  setProgress(3,'ソース読み込み中...');
+  const s=await readSource();
+  const {oW,oH,capped}=safeSize(s.W0,s.H0,scale,canvasLimit());
+  if(capped) setLog(`⚠️ 出力が端末の上限を超えるため ${oW}×${oH}px に自動調整しました`,'warn');
+  const px=await runPipeline({src:s.src,W:s.W,H:s.H,oW,oH,denoise:denoiseLv,sharp:sharpAmt,alpha:s.alpha},
+    p=>setProgress(5+p*.9,`高画質化 ${p}%`),signal);
+  setProgress(97,'出力生成中...');
+  const blob=await pixelsToBlob(px,oW,oH,s.cs,fmt);
   setProgress(100,'完了！');
-  applyResult(blob,res.oW,res.oH,elapsed,ext,'Canvas Lanczos-3');
+  applyResult(blob,oW,oH,((performance.now()-t0)/1000).toFixed(1),extOf(fmt),'Canvas Lanczos-3');
 }
 
 /* ====== AI Mode ======
-   重要: UpscalerJSをUMD(スクリプトタグ)で使う場合、モデルパッケージを必ず別途読み込み
-   new Upscaler({model}) で渡す必要がある。倍率に応じて esrgan-slim の対応モデルを使用。
-
-   バージョン固定日 2026-07-16 ／ @latest 禁止（beta削除で404障害が起きたため）
-   esrgan-slim の旧betaがnpmから削除され、@latest（=1.0.0）はパス構造が変更された。
-   旧: /dist/umd/2x.min.js                                        → 404
-   新: /dist/umd/models/esrgan-slim/src/x2/index.min.js           → 200
-   下記URLはすべて 2026-07-16 に HTTP 200 を実地確認済み。@latest には戻さないこと。
-   UMDグローバル名（ESRGANSlim2x/3x/4x）は 1.0.0 でも不変なことを確認済み。 */
-const CDN_TFJS     = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js';
-const CDN_UPSCALER = 'https://cdn.jsdelivr.net/npm/upscaler@1.0.0/dist/browser/umd/upscaler.min.js';
-const CDN_ESRGAN   = 'https://cdn.jsdelivr.net/npm/@upscalerjs/esrgan-slim@1.0.0/dist/umd/models/esrgan-slim/src/';
-const AI_MODELS = {
-  2: { file:'x2/index.min.js', global:'ESRGANSlim2x' },
-  3: { file:'x3/index.min.js', global:'ESRGANSlim3x' },
-  4: { file:'x4/index.min.js', global:'ESRGANSlim4x' },
-};
-async function processAI(scale,sharpAmt,denoiseLv,fmt){
-  setProgress(4,'TensorFlow.js 読み込み中...');
-  setLog('⚙️ AI ライブラリ読み込み中（初回はモデルのDLに時間がかかります）...','warn');
-  let upscaler=null, attemptPx=0;        // attemptPx: 学習記録用の実処理入力px
-  try{
-    // 案A: オフライン判定は残す。スクリプトはCache Storageから復元できるが、
-    // モデル重み(約900KB)はUpscalerJSが内部fetchするためCache Storageの対象外で、
-    // ブラウザHTTPキャッシュ頼み。オフラインでは途中で失敗しうるため明示的に拒否する。
-    if(!navigator.onLine) throw new Error('オフライン（AIモードはネット接続が必要）');
-    // ライブラリ(約1.2MB)を読む前に判定: WebGL非対応や学習上限が極小ならAIは使わない
-    if(!(Math.min(deviceAICap(), aiCapFromLearn())>=4096)) throw new Error('この端末ではAI処理が使えません（WebGL非対応または安全上限）');
-    const mdl=AI_MODELS[scale]||AI_MODELS[4];
-    await loadScript(CDN_TFJS,'tf-js');
-    setProgress(9,'ESRGANモデル読み込み中...');
-    await loadScript(CDN_ESRGAN+mdl.file,'esrgan-'+scale);
-    setProgress(14,'UpscalerJS 読み込み中...');
-    await loadScript(CDN_UPSCALER,'upscaler-js');
-    if(typeof window.Upscaler!=='function') throw new Error('Upscaler本体が読み込めません');
-    const model=window[mdl.global];
-    if(!model) throw new Error('ESRGANモデル('+mdl.global+')が読み込めません');
-
-    // ── GPUメモリ枯渇（白画面クラッシュ）対策 ──
-    if(window.tf){
-      try{
-        // float16テクスチャでVRAM半減、使用後テクスチャを即時解放
-        tf.env().set('WEBGL_FORCE_F16_TEXTURES', true);
-        tf.env().set('WEBGL_DELETE_TEXTURE_THRESHOLD', 0);
-        // 前回クラッシュ等で壊れたバックエンドを再初期化（再処理失敗対策）
-        await tf.ready();
-        if(tf.getBackend()!=='webgl'){ await tf.setBackend('webgl'); }
-        await tf.ready();
-      }catch(_){}
-    }
-
-    const t0=performance.now();
-    const imgEl=await loadImage(beforeURL);
-    const W=imgEl.naturalWidth,H=imgEl.naturalHeight;
-    document.getElementById('origSize').textContent=`${W} × ${H} px`;
-
-    // 出力はCanvas上限内、かつ入力はGPU安全枠内に事前縮小（学習で得た上限も適用）
-    const AI_MAX_INPUT_PX = Math.min(deviceAICap(), aiCapFromLearn());   // 端末上限＋学習で得た安全上限
-    const {oW,oH}=safeSize(W,H,scale);
-    let needInW=Math.round(oW/scale), needInH=Math.round(oH/scale);
-    const inPx=needInW*needInH;
-    if(inPx>AI_MAX_INPUT_PX){
-      const g=Math.sqrt(AI_MAX_INPUT_PX/inPx);
-      needInW=Math.max(1,Math.floor(needInW*g));
-      needInH=Math.max(1,Math.floor(needInH*g));
-    }
-    let inputEl=imgEl, inW=W, inH=H;
-    if(needInW<W||needInH<H){
-      const dc=makeCanvas(needInW,needInH), dx=dc.getContext('2d');
-      dx.imageSmoothingEnabled=true; dx.imageSmoothingQuality='high';
-      dx.drawImage(imgEl,0,0,needInW,needInH);
-      inputEl=await loadImage(dc.toDataURL('image/png')); inW=needInW; inH=needInH;
-      setLog(`ℹ️ メモリ安全化のため入力を ${inW}×${inH}px に調整（出力 ${inW*scale}×${inH*scale}px）`,'warn');
-    }
-    attemptPx=inW*inH;
-
-    setProgress(20,`ESRGAN 推論中（×${scale}）...`);
-    setLog(`🔬 ESRGAN超解像中（esrgan-slim ×${scale} / 小パッチ処理）...`,'warn');
-    // クラッシュ検知用 breadcrumb（白画面で落ちても残る→次回起動時に検知）
-    learn.attempt={inPx:attemptPx,scale,ts:Date.now()}; lsSave();
-    upscaler=new window.Upscaler({ model });
-    const result=await upscaler.upscale(inputEl,{
-      patchSize:32, padding:2, output:'base64',   // 小パッチでピークVRAMを抑制
-      progress:p=>setProgress(20+Math.round(p*62),`ESRGAN ${Math.round(p*100)}%`)
-    });
-    const aiSrc=typeof result==='string'?result:(result&&result.toDataURL?result.toDataURL('image/png'):'');
-    if(!aiSrc) throw new Error('AI出力の取得に失敗');
-    const aiImg=await loadImage(aiSrc);
-    const aW=aiImg.naturalWidth,aH=aiImg.naturalHeight;
-
-    // 仕上げのアンシャープ（Workerで・同寸・GPU不使用）
-    const ac=makeCanvas(aW,aH);
-    ac.getContext('2d',{willReadFrequently:true}).drawImage(aiImg,0,0);
-    const adata=ac.getContext('2d').getImageData(0,0,aW,aH);
-    setProgress(84,'シャープ仕上げ中...');
-    let outBuf=adata.data.buffer, foW=aW, foH=aH;
-    if(sharpAmt>0){
-      const res=await runPipeline(
-        {buf:adata.data.buffer,W:aW,H:aH,oW:aW,oH:aH,denoise:0,sharp:sharpAmt*0.5,a:3},
-        pct=>setProgress(84+Math.round(pct*0.14),`仕上げ ${pct}%`)
-      );
-      outBuf=res.buf; foW=res.oW; foH=res.oH;
-    }
-    const out=makeCanvas(foW,foH);
-    out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(outBuf),foW,foH),0,0);
-    const ext=fmt==='image/jpeg'?'jpg':fmt==='image/webp'?'webp':'png';
-    const blob=await encodeCanvas(out,fmt);
-    const elapsed=((performance.now()-t0)/1000).toFixed(1);
-    setProgress(100,'完了！');
-    recordOutcome(true, attemptPx, scale, parseFloat(elapsed));   // 学習: 成功＋所要時間
-    applyResult(blob,foW,foH,elapsed,ext,`AI ESRGAN-slim ×${scale}`);
-  }catch(e){
-    console.warn('AI失敗:',e.message);
-    recordOutcome(false, attemptPx, scale, 0);                    // 学習: 失敗→上限を下げる
-    setLog(`⚠️ AIモード失敗（${e.message}）→ Canvasモードで代替処理`,'warn');
-    await delay(500);
-    await processCanvas(scale,sharpAmt,denoiseLv,fmt);
-  }finally{
-    // breadcrumbを消す（消えていなければ＝白画面クラッシュ。次回起動時に検知される）
-    learn.attempt=null; lsSave();
-    // モデル・テンソルを確実に解放し、次回の再処理を成功させる
-    try{ if(upscaler&&upscaler.dispose) await upscaler.dispose(); }catch(_){}
-    try{ if(window.tf&&tf.disposeVariables) tf.disposeVariables(); }catch(_){}
+   推論本体は ai-engine.js（Real-ESRGAN 小型版）。ライブラリ・モデルは vendor/ と models/ に同梱し、
+   外部CDNには接続しない（配布元のファイル削除で動かなくなる事故を防ぐ）。
+   方式は WebGPU → WebGL → Canvas の順に自動で切り替える。 */
+async function startBackend(){
+  await loadScript('vendor/tf-4.22.0.min.js');
+  await loadScript('ai-engine.js');
+  tf.env().set('WEBGL_DELETE_TEXTURE_THRESHOLD',0);            // 使い終わったGPUメモリを即時解放
+  if(deviceProfile().mobile) tf.env().set('WEBGL_FORCE_F16_TEXTURES',true);
+  if(navigator.gpu && !learn.noWebGPU){
+    try{
+      const a=await navigator.gpu.requestAdapter();
+      if(a && !(a.isFallbackAdapter||(a.info&&a.info.isFallbackAdapter))){
+        await loadScript('vendor/tf-backend-webgpu-4.22.0.min.js');
+        if(await tf.setBackend('webgpu')){ await tf.ready(); return 'webgpu'; }
+      }
+    }catch(e){ console.warn('WebGPU不可:',e.message); }
   }
+  if(!(await tf.setBackend('webgl'))) throw new Error('GPUを利用できません');
+  await tf.ready(); return 'webgl';
+}
+// 透明画素は色情報が無い(黒)ので、AIに渡す前に近くの色で埋める（縁が黒ずむのを防ぐ）
+function bleedColors(src,W,H){
+  const o=new Uint8ClampedArray(src), pass=(n,m,sn,sm)=>{ for(let i=0;i<n;i++) for(const dir of [1,-1]){ let last=-1;
+    for(let k=dir>0?0:m-1;k>=0&&k<m;k+=dir){ const p=(i*sn+k*sm)*4; if(o[p+3]>0) last=p; else if(last>=0){ o[p]=o[last]; o[p+1]=o[last+1]; o[p+2]=o[last+2]; o[p+3]=1; } } } };
+  pass(H,W,W,1); pass(W,H,1,W); return o;
+}
+async function processAI(scale,sharpAmt,denoiseLv,fmt,signal,auto){
+  const t0=performance.now();
+  let attemptPx=0, backend='', started=false;
+  try{
+    setProgress(3,'AIエンジン読み込み中...');
+    setLog('⚙️ AIエンジンを準備中（初回のみ約4〜7MBを取得）...','warn');
+    const cap=Math.min(deviceAICap(), aiCapFromLearn());
+    if(!(cap>=4096)) throw new Error('この端末ではAI処理が使えません（GPU非対応または安全上限）');
+    backend=await startBackend();
+    if(signal.aborted) throw abortError();
+    const s=await readSource(cap);
+    if(s.W<s.W0) setLog(`ℹ️ 処理量を抑えるため入力を ${s.W}×${s.H}px に調整しました`,'warn');
+    let {oW,oH}=safeSize(s.W0,s.H0,scale,canvasLimit());
+    attemptPx=s.W*s.H;
+    const kind=document.getElementById('kindSelect').value, mobile=deviceProfile().mobile;
+    const run=async()=>{
+      // クラッシュ検知用 breadcrumb（白画面で落ちても残る→次回起動時に検知）
+      learn.attempt={inPx:attemptPx,scale,backend,ts:Date.now()}; lsSave();
+      setLog(`🔬 AI超解像中（Real-ESRGAN / ${backend==='webgpu'?'WebGPU':'WebGL'}）...`,'warn');
+      let first=0;
+      return AIEngine.upscale({src:s.alpha?bleedColors(s.src,s.W,s.H):s.src,W:s.W,H:s.H,oW,oH,kind,level:denoiseLv,
+        core:learn.crashes>0?64:mobile?96:192,signal,
+        onTile(done,total,ms,i,n){
+          let eta=''; started=true;
+          // 1枚目はGPUの準備時間を含むため、2枚目以降の速度で残り時間を見積もる
+          if(i===0) first=ms; else {
+            const per=(ms-first)/i/1000, left=(n-1-i)*per;
+            learn.rate=Math.round(total/(n*per)); eta=left>=1?` ・ 残り約${left>=90?Math.round(left/60)+'分':Math.ceil(left)+'秒'}`:'';
+            if(auto && left>AUTO_SEC*2) throw Object.assign(new Error('この端末ではAIに時間がかかりすぎるため'),{slow:true});
+          }
+          setProgress(8+80*done/total,`AI超解像 ${Math.round(100*done/total)}%${eta}`);
+        }});
+    };
+    setProgress(8,'AI超解像 0%（最初の1枚は準備に少し時間がかかります）');
+    let px;
+    try{ px=await run(); }
+    catch(e){
+      if(e.name==='AbortError'||e.slow||!started&&/モデル/.test(e.message)||backend!=='webgpu') throw e;
+      console.warn('WebGPU失敗→WebGLで再試行:',e.message);
+      learn.noWebGPU=true; await tf.setBackend('webgl'); await tf.ready(); backend='webgl'; px=await run();
+    }
+    learn.attempt=null; lsSave();
+    // 追加シャープと透明度（指定がある時・透過画像の時だけ）
+    if(sharpAmt>0) px=await runPipeline({src:px,W:oW,H:oH,oW,oH,denoise:0,sharp:sharpAmt*.35,alpha:false},p=>setProgress(88+p*.06,'シャープ仕上げ中...'),signal);
+    if(s.alpha){ const a=await runPipeline({src:s.src,W:s.W,H:s.H,oW,oH,denoise:0,sharp:0,alpha:true},null,signal); for(let i=3;i<px.length;i+=4) px[i]=a[i]; }
+    setProgress(96,'出力生成中...');
+    const blob=await pixelsToBlob(px,oW,oH,s.cs,fmt), sec=((performance.now()-t0)/1000).toFixed(1);
+    setProgress(100,'完了！');
+    recordOutcome(true, attemptPx, scale, parseFloat(sec));
+    applyResult(blob,oW,oH,sec,extOf(fmt),`AI Real-ESRGAN ×${scale}（${backend==='webgpu'?'WebGPU':'WebGL'}）`);
+  }catch(e){
+    if(e.name==='AbortError') throw e;
+    console.warn('AI失敗:',e.message);
+    if(started&&!e.slow) recordOutcome(false, attemptPx, scale, 0);   // GPUの失敗だけ学習（通信エラーは対象外）
+    setLog(`⚠️ AIを使わず処理します（${e.message}）`,'warn');
+    await delay(500);
+    await processCanvas(scale,sharpAmt||1.5,denoiseLv,fmt,signal);
+  }finally{ learn.attempt=null; lsSave(); }
 }
 
 /* ====== Result ====== */
@@ -1111,40 +1114,54 @@ async function buildCompareImage(modeName){
 /* ====== Comparison Slider（画像固定・クリップのみ移動） ====== */
 let compInit=false, compPos=.5, setComp=()=>{};
 function setupComparison(){
-  const wrap=document.getElementById('compWrap');
-  const clip=document.getElementById('compAfterClip');
-  const line=document.getElementById('sliderLine');
-  const ia=document.getElementById('imgAfter');
-  const ib=document.getElementById('imgBefore');
-
-  // after画像のボックスをbefore画像と完全一致させる（object-fit:contain で内側に収める）
-  function sizeAfter(){ ia.style.width=ib.clientWidth+'px'; ia.style.height=ib.clientHeight+'px'; }
-  if(ib.complete) sizeAfter(); else ib.onload=sizeAfter;
-  ia.onload=sizeAfter;
-
-  const set=p=>{ p=Math.max(.02,Math.min(.98,p)); compPos=p; clip.style.width=p*100+'%'; line.style.left=p*100+'%';
+  const wrap=document.getElementById('compWrap'), clip=document.getElementById('compAfterClip'), line=document.getElementById('sliderLine');
+  const ib=document.getElementById('imgBefore'), ia=document.getElementById('imgAfter');
+  const btns=[...document.querySelectorAll('.zoom-btn')];
+  let z=1, tx=0, ty=0;
+  // 画像の表示位置（拡大・移動）を Before/After 両方へ同じだけ適用する
+  const place=()=>{
+    const w=wrap.clientWidth, h=wrap.clientHeight;
+    tx=Math.min(0,Math.max(w-w*z,tx)); ty=Math.min(0,Math.max(h-h*z,ty));
+    ib.style.transform=ia.style.transform=z===1?'':`translate(${tx}px,${ty}px) scale(${z})`;
+  };
+  const setZoom=lv=>{
+    const w=wrap.clientWidth, h=wrap.clientHeight, shown=Math.min(w,h*ia.naturalWidth/ia.naturalHeight);
+    // 等倍 = 出力の1画素が画面の1画素
+    const nz=lv===0?1:Math.max(1.0001,lv*ia.naturalWidth/(shown*(window.devicePixelRatio||1)));
+    const cx=(w/2-tx)/z, cy=(h/2-ty)/z; z=nz; tx=w/2-cx*z; ty=h/2-cy*z;
+    wrap.classList.toggle('zoomed',lv>0);
+    btns.forEach(b=>{ const on=+b.dataset.zoom===lv; b.classList.toggle('active',on); b.setAttribute('aria-pressed',String(on)); });
+    document.getElementById('zoomHint').textContent=lv?'画像をドラッグで移動・中央のつまみで比較':'等倍にすると細部を確認できます';
+    place();
+  };
+  const set=p=>{ p=Math.max(.02,Math.min(.98,p)); compPos=p; clip.style.clipPath=`inset(0 0 0 ${p*100}%)`; line.style.left=p*100+'%';
     wrap.setAttribute('aria-valuenow',String(Math.round(p*100))); };
-  setComp=set;
-  set(.5);
-  const move=cx=>{ const r=wrap.getBoundingClientRect(); set((cx-r.left)/r.width); };
-
-  if(!compInit){
-    let drag=false;
-    wrap.addEventListener('mousedown', e=>{drag=true;move(e.clientX)});
-    document.addEventListener('mouseup', ()=>{drag=false});
-    document.addEventListener('mousemove',e=>{if(drag)move(e.clientX)});
-    wrap.addEventListener('touchstart',e=>{drag=true;move(e.touches[0].clientX)},{passive:true});
-    document.addEventListener('touchend',()=>{drag=false});
-    document.addEventListener('touchmove',e=>{if(drag)move(e.touches[0].clientX)},{passive:true});
-    window.addEventListener('resize',sizeAfter);
-    // キーボード操作（←→で5%、Shift併用で20%、Home/Endで端）
-    wrap.addEventListener('keydown',e=>{
-      const st=e.shiftKey?.2:.05;
-      const k={ArrowLeft:compPos-st,ArrowRight:compPos+st,Home:0,End:1}[e.key];
-      if(k!==undefined){ e.preventDefault(); setComp(k); }
-    });
-    compInit=true;
-  }
+  const sizeAfter=()=>{ ia.style.width=ib.clientWidth+'px'; ia.style.height=ib.clientHeight+'px'; setZoom(0); };
+  if(compInit){ setComp(.5); return; }   // 2回目以降は onload で寸法と倍率を合わせ直す
+  setComp=set; compInit=true; ia.onload=sizeAfter; set(.5);
+  let mode='', lx=0, ly=0;
+  const moveTo=e=>{ const r=wrap.getBoundingClientRect(); set((e.clientX-r.left)/r.width); };
+  wrap.addEventListener('pointerdown',e=>{
+    if(e.button>0) return;
+    const r=wrap.getBoundingClientRect(), near=Math.abs(e.clientX-r.left-compPos*r.width)<32;
+    mode=wrap.classList.contains('zoomed')&&!near?'pan':'slide'; lx=e.clientX; ly=e.clientY;
+    try{ wrap.setPointerCapture(e.pointerId); }catch(_){}
+    if(mode==='slide') moveTo(e);
+  });
+  wrap.addEventListener('pointermove',e=>{
+    if(mode==='slide') moveTo(e);
+    else if(mode==='pan'){ tx+=e.clientX-lx; ty+=e.clientY-ly; lx=e.clientX; ly=e.clientY; place(); }
+  });
+  ['pointerup','pointercancel'].forEach(n=>wrap.addEventListener(n,()=>{ mode=''; }));
+  btns.forEach(b=>b.addEventListener('click',()=>setZoom(+b.dataset.zoom)));
+  // スマホはアドレスバーの出入りでも resize が起きるため、幅が変わった時だけ寸法を合わせ直す
+  let vw=innerWidth; window.addEventListener('resize',()=>{ if(innerWidth!==vw){ vw=innerWidth; sizeAfter(); } });
+  // キーボード操作（←→で5%、Shift併用で20%、Home/Endで端）
+  wrap.addEventListener('keydown',e=>{
+    const st=e.shiftKey?.2:.05;
+    const k={ArrowLeft:compPos-st,ArrowRight:compPos+st,Home:0,End:1}[e.key];
+    if(k!==undefined){ e.preventDefault(); setComp(k); }
+  });
 }
 </script>
 <script>
