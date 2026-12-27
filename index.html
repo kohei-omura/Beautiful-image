@@ -896,23 +896,29 @@ function deviceProfile(){
 }
 // AIを許可する入力px上限。タイル処理でメモリ使用は一定なので、実質は待ち時間の上限。
 function deviceAICap(p){ p=p||deviceProfile(); return !(p.webgl||navigator.gpu) ? 0 : p.mobile ? 4000000 : 16000000; }
-const AUTO_SEC=60;   // おまかせで許容するAIの処理時間（秒）
-function autoDecide(W,H){
+const AUTO_SEC=90;   // おまかせで許容するAIの処理時間（秒）
+// この端末のAI速度（px/秒）。モデルごとに計算量が違うので種類別に記録し、片方しか無ければ計算量の比で換算する。
+const ANIME_COST=621424/1213296;
+function aiRate(kind){
+  const r=learn.rates||{}, a=r.anime||learn.rate||0;   // learn.rate は種類を区別していなかった旧記録（控えめに扱う）
+  return kind==='anime' ? (a||(r.photo||0)/ANIME_COST) : (r.photo||a*ANIME_COST);
+}
+function autoDecide(W,H,kind){
   const prof=deviceProfile(), {mobile}=prof, px=W*H;
-  // この端末の実測速度があればそれで、初回は端末の種類で控えめに見積もる
-  const speedCap = learn.rate>0 ? learn.rate*AUTO_SEC : (mobile?600000:1600000);
+  // 実測速度があればそれで判定。初回は実際にAIを動かして速度を測る（遅すぎれば processAI が途中でCanvasへ切り替える）
+  const rate=aiRate(kind), speedCap = rate>0 ? rate*AUTO_SEC : Infinity;
   const cap=Math.min(deviceAICap(prof), aiCapFromLearn(), speedCap);
   let mode,scale,sharp,denoise=0,reason;
   if(px>0 && px<=cap){
     mode='ai'; sharp=0;                          // 新モデルは追加シャープ不要（掛けると不自然になる）
     const k=mobile?.6:1;                         // 計算量は倍率によらず同じ。倍率は出力の大きさで決める
     scale = px<=500000*k ? 4 : px<=1100000*k ? 3 : 2;
-    reason=`AIモード ×${scale}（Real-ESRGAN）— 入力 ${W}×${H}px`+(learn.rate>0?`・予想 約${Math.max(1,Math.round(px/learn.rate))}秒`:'');
+    reason=`AIモード ×${scale}（Real-ESRGAN）— 入力 ${W}×${H}px`+(rate>0?`・予想 約${Math.max(1,Math.round(px/rate))}秒`:'・初回は速度を測りながら実行');
   }else{
     mode='canvas'; sharp=1.5;                    // 実測: ノイズの無い画像に事前のノイズ除去は不要
     scale = px<=500000 ? 4 : 2;
     reason = deviceAICap(prof)===0 ? `Canvasモード ×${scale}（GPUが使えないため）`
-      : `Canvasモード ×${scale}（入力 ${W}×${H}px はAIだと${AUTO_SEC}秒を超える見込み → 高速処理を優先）`;
+      : `Canvasモード ×${scale}（入力 ${W}×${H}px は${px>speedCap?`AIだと約${Math.round(px/rate)}秒かかる見込み`:'AIには大きすぎる'} → 高速処理を優先）`;
   }
   if(isFinite(aiCapFromLearn())) reason += `（学習上限≈${Math.round(aiCapFromLearn()/1000)}k px）`;
   return {mode,scale,sharp,denoise,reason};
@@ -922,7 +928,7 @@ async function autoEnhance(){
   if(busy) return;
   let W=0,H=0;
   try{const im=await loadImage(beforeURL); W=im.naturalWidth; H=im.naturalHeight;}catch(_){}
-  const d=autoDecide(W,H);
+  const d=autoDecide(W,H,document.getElementById('kindSelect').value);
   // 選んだ設定をUIへ反映（ユーザーにも見えるように）
   document.getElementById('scaleSelect').value=String(d.scale);
   document.getElementById('sharpAmt').value=String(d.sharp);
@@ -957,7 +963,7 @@ async function processCanvas(scale,sharpAmt,denoiseLv,fmt,signal){
    方式は WebGPU → WebGL → Canvas の順に自動で切り替える。 */
 async function startBackend(){
   await loadScript('vendor/tf-4.22.0.min.js');
-  await loadScript('ai-engine.js');
+  await loadScript('ai-engine.js?v=6');
   tf.env().set('WEBGL_DELETE_TEXTURE_THRESHOLD',0);            // 使い終わったGPUメモリを即時解放
   if(deviceProfile().mobile) tf.env().set('WEBGL_FORCE_F16_TEXTURES',true);
   if(navigator.gpu && !learn.noWebGPU){
@@ -999,14 +1005,14 @@ async function processAI(scale,sharpAmt,denoiseLv,fmt,signal,auto){
       setLog(`🔬 AI超解像中（Real-ESRGAN / ${backend==='webgpu'?'WebGPU':'WebGL'}）...`,'warn');
       let first=0;
       return AIEngine.upscale({src:s.alpha?bleedColors(s.src,s.W,s.H):s.src,W:s.W,H:s.H,oW,oH,kind,level:denoiseLv,
-        core:learn.crashes>0?64:mobile?96:192,signal,
+        core:learn.crashes>0?64:mobile&&backend!=='webgpu'?96:192,signal,
         onTile(done,total,ms,i,n){
           let eta=''; started=true;
           // 1枚目はGPUの準備時間を含むため、2枚目以降の速度で残り時間を見積もる
           if(i===0) first=ms; else {
             const per=(ms-first)/i/1000, left=(n-1-i)*per;
-            learn.rate=Math.round(total/(n*per)); eta=left>=1?` ・ 残り約${left>=90?Math.round(left/60)+'分':Math.ceil(left)+'秒'}`:'';
-            if(auto && left>AUTO_SEC*2) throw Object.assign(new Error('この端末ではAIに時間がかかりすぎるため'),{slow:true});
+            (learn.rates=learn.rates||{})[kind]=Math.round(total/(n*per)); eta=left>=1?` ・ 残り約${left>=90?Math.round(left/60)+'分':Math.ceil(left)+'秒'}`:'';
+            if(auto && i>=2 && left>AUTO_SEC) throw Object.assign(new Error('この端末ではAIに時間がかかりすぎるため'),{slow:true});
           }
           setProgress(8+80*done/total,`AI超解像 ${Math.round(100*done/total)}%${eta}`);
         }});
@@ -1027,12 +1033,13 @@ async function processAI(scale,sharpAmt,denoiseLv,fmt,signal,auto){
     const blob=await pixelsToBlob(px,oW,oH,s.cs,fmt), sec=((performance.now()-t0)/1000).toFixed(1);
     setProgress(100,'完了！');
     recordOutcome(true, attemptPx, scale, parseFloat(sec));
-    applyResult(blob,oW,oH,sec,extOf(fmt),`AI Real-ESRGAN ×${scale}（${backend==='webgpu'?'WebGPU':'WebGL'}）`);
+    applyResult(blob,oW,oH,sec,extOf(fmt),`AI Real-ESRGAN ×${scale}（${kind==='anime'?'イラスト':'写真'}・${backend==='webgpu'?'WebGPU':'WebGL'}）`);
   }catch(e){
     if(e.name==='AbortError') throw e;
     console.warn('AI失敗:',e.message);
     if(started&&!e.slow) recordOutcome(false, attemptPx, scale, 0);   // GPUの失敗だけ学習（通信エラーは対象外）
     setLog(`⚠️ AIを使わず処理します（${e.message}）`,'warn');
+    lastDecision+=` → ${e.message}、Canvasに切替`;
     await delay(500);
     await processCanvas(scale,sharpAmt||1.5,denoiseLv,fmt,signal);
   }finally{ learn.attempt=null; lsSave(); }

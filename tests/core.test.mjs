@@ -104,14 +104,15 @@ test('AI: モデルファイルの大きさと値が正しい', () => {
 
 test('AI: タイル分割→貼り戻しで抜け・継ぎ目が出ない（×4・×2・上限での縮小）', () => {
   // 推論の代わりに「なめらかな斜めグラデーション」を4倍で返す偽タイルを使う
-  const W = 70, H = 45, core = 32, size = core + AI.PAD * 2, s4 = size * 4;
+  const W = 70, H = 45, pad = 16, { tiles, cw, ch } = T.planTiles(W, H, 32), w4 = (cw + pad * 2) * 4, h4 = (ch + pad * 2) * 4;
+  assert.equal(tiles.reduce((s, t) => s + t.w * t.h, 0), W * H);
   const f = (x, y) => 0.2 + 0.4 * x / (W * 4) + 0.3 * y / (H * 4);
   for (const [oW, oH] of [[280, 180], [140, 90], [210, 135], [51, 33]]) {
     const dst = new Uint8ClampedArray(oW * oH * 4), wx = T.axisWeights(W * 4, oW), wy = T.axisWeights(H * 4, oH);
-    for (const t of T.planTiles(W, H, core)) {
-      const tile = new Float32Array(s4 * s4 * 3);
-      for (let y = 0; y < s4; y++) for (let x = 0; x < s4; x++) tile.fill(f((t.x - AI.PAD) * 4 + x, (t.y - AI.PAD) * 4 + y), (y * s4 + x) * 3, (y * s4 + x) * 3 + 3);
-      T.pasteTile(tile, s4, t, wx, wy, dst, oW, oH);
+    for (const t of tiles) {
+      const tile = new Float32Array(w4 * h4 * 3);
+      for (let y = 0; y < h4; y++) for (let x = 0; x < w4; x++) tile.fill(f((t.x - pad) * 4 + x, (t.y - pad) * 4 + y), (y * w4 + x) * 3, (y * w4 + x) * 3 + 3);
+      T.pasteTile(tile, w4, h4, pad, t, wx, wy, dst, oW, oH);
     }
     for (let y = 0; y < oH; y++) for (let x = 0; x < oW; x++) {
       const o = (y * oW + x) * 4, want = 255 * f((x + .5) * W * 4 / oW - .5, (y + .5) * H * 4 / oH - .5);
@@ -139,6 +140,19 @@ test('オフライン用に保存するファイル・アイコンがすべて�
   assert.ok(shell.length >= 8 && icons.length === 3 && links.length === 3);
   for (const f of [...shell, ...icons, ...links]) assert.ok(fs.existsSync(at(f)), f);
   for (const f of [...icons, ...links]) assert.ok(shell.includes(f), 'オフライン保存の対象外: ' + f);
+});
+
+test('おまかせ: 初回はAIを試し、実測後は種類ごとの速度で判定する', () => {
+  const c = { Math, isFinite, Infinity, learn: {}, navigator: {}, deviceProfile: () => ({ mobile: true, webgl: true, mem: 0 }), aiCapFromLearn: () => Infinity };
+  vm.createContext(c); vm.runInContext(section('// AIを許可する入力px上限', 'async function autoEnhance'), c);
+  const mode = kind => { const d = c.autoDecide(1152, 2048, kind); return [d.mode, d.scale]; };
+  assert.deepEqual(mode('photo'), ['ai', 2]);                       // 未計測
+  c.learn = { rates: { anime: 63000 } };                            // iPhone実測に近い値（236万画素 37秒）
+  assert.deepEqual(mode('anime'), ['ai', 2]); assert.deepEqual(mode('photo'), ['ai', 2]);
+  assert.ok(Math.abs(c.aiRate('photo') - 32267) < 5);
+  c.learn = { rates: { photo: 9000 } };                             // 遅い端末: 写真は262秒の見込み
+  assert.deepEqual(mode('photo'), ['canvas', 2]); assert.match(c.autoDecide(1152, 2048, 'photo').reason, /約262秒/);
+  c.learn = { rate: 63000 }; assert.deepEqual(mode('anime'), ['ai', 2]);   // 旧形式の記録も使える
 });
 
 test('safeSize: iOS の上限（1辺4096・面積16.7M）を超えない', () => {

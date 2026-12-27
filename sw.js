@@ -1,11 +1,11 @@
 // AI Image Enhancer Service Worker
-const CACHE = 'ai-enhancer-v5';
+const CACHE = 'ai-enhancer-v6';
 // AIライブラリとモデル（約8MB）。中身を変える時はファイル名を変えるので、本体の更新では消さない。
 const AI_CACHE = 'ai-enhancer-ai-v2';
 const SHELL = [
   './',
   './index.html',
-  './ai-engine.js',
+  './ai-engine.js?v=6',
   './move.js',
   './manifest.webmanifest',
   './enh-icon-192.png?v=2',

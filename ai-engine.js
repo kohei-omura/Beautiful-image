@@ -7,11 +7,13 @@
    ============================================================ */
 (function(root){
 'use strict';
-const UP=4, PAD=16;               // PAD: タイルの重なり（元画像px）
+const UP=4;
+// pad: タイルの重なり（元画像px）。まとめて処理した時との差が見えない最小値を実測で決めた。
+// 層の浅い anime は 10 で十分（最大誤差 約3/255）。写真用は 16 より減らすと継ぎ目の誤差が増える。
 const MODELS={
-  wdn:    {file:'models/general-wdn-x4v3.f16.bin', convs:32},   // 質感を残す（ノイズ除去 弱）
-  general:{file:'models/general-x4v3.f16.bin',     convs:32},   // ノイズをしっかり消す
-  anime:  {file:'models/animevideo-v3.f16.bin',    convs:16},   // イラスト・アニメ・ゲーム画面
+  wdn:    {file:'models/general-wdn-x4v3.f16.bin', convs:32, pad:16},   // 質感を残す（ノイズ除去 弱）
+  general:{file:'models/general-x4v3.f16.bin',     convs:32, pad:16},   // ノイズをしっかり消す
+  anime:  {file:'models/animevideo-v3.f16.bin',    convs:16, pad:10},   // イラスト・アニメ・ゲーム画面
 };
 // ノイズ除去の段階 → 2モデルの混合率と逆投影の強さ（ノイズを消す時は元画像へ戻しすぎない）
 const LEVELS=[{mix:0,bp:.8},{mix:.35,bp:.4},{mix:.7,bp:.1},{mix:1,bp:0}];
@@ -26,20 +28,21 @@ function decodeF16(buf){
   return out;
 }
 function weightCount(convs){ const c=(i,o)=>9*i*o+o; return c(3,64)+64+convs*(c(64,64)+64)+c(64,48); }
-// タイル分割: 中心部 core px ずつ。最後のタイルもはみ出さず、必ず全体を1回ずつ覆う。
+// タイル分割: core 以下で画像をちょうど等分する大きさを選ぶ（端数のタイルで計算を無駄にしない）。
+// 全タイル同じ大きさなのでGPUの準備は1回で済む。必ず全体を1回ずつ覆う。
 function planTiles(W,H,core){
-  const t=[];
-  for(let y=0;y<H;y+=core) for(let x=0;x<W;x+=core) t.push({x,y,w:Math.min(core,W-x),h:Math.min(core,H-y)});
-  return t;
+  const nx=Math.ceil(W/core), ny=Math.ceil(H/core), cw=Math.ceil(W/nx), ch=Math.ceil(H/ny), t=[];
+  for(let y=0;y<H;y+=ch) for(let x=0;x<W;x+=cw) t.push({x,y,w:Math.min(cw,W-x),h:Math.min(ch,H-y)});
+  return {tiles:t,cw,ch};
 }
 function mirror(i,n){ if(n===1) return 0; const p=2*(n-1); i=((i%p)+p)%p; return i<n?i:p-i; }
 // タイル＋重なりを RGB(0..1) で切り出す。画像の外側は鏡像で埋める（端の暗い縁を防ぐ）。
-function cutTile(src,W,H,tx,ty,size){
-  const out=new Float32Array(size*size*3), xs=new Int32Array(size);
-  for(let i=0;i<size;i++) xs[i]=mirror(tx-PAD+i,W)*4;
-  for(let j=0,o=0;j<size;j++){
-    const row=mirror(ty-PAD+j,H)*W*4;
-    for(let i=0;i<size;i++){ const s=row+xs[i]; out[o++]=src[s]/255; out[o++]=src[s+1]/255; out[o++]=src[s+2]/255; }
+function cutTile(src,W,H,tx,ty,tw,th,pad){
+  const out=new Float32Array(tw*th*3), xs=new Int32Array(tw);
+  for(let i=0;i<tw;i++) xs[i]=mirror(tx-pad+i,W)*4;
+  for(let j=0,o=0;j<th;j++){
+    const row=mirror(ty-pad+j,H)*W*4;
+    for(let i=0;i<tw;i++){ const s=row+xs[i]; out[o++]=src[s]/255; out[o++]=src[s+1]/255; out[o++]=src[s+2]/255; }
   }
   return out;
 }
@@ -61,19 +64,19 @@ function outRange(t0,len,r,nOut){
   return [f(t0),f(t0+len)];
 }
 // 推論済みタイル(4倍・重なりつき)を、出力画像の担当範囲へ直接書き込む
-function pasteTile(tile,size4,t,wx,wy,dst,oW,oH){
+function pasteTile(tile,w4,h4,pad,t,wx,wy,dst,oW,oH){
   const [x0,x1]=outRange(t.x,t.w,wx.r,oW), [y0,y1]=outRange(t.y,t.h,wy.r,oH);
   const nx=x1-x0, ny=y1-y0; if(nx<=0||ny<=0) return;
-  const offX=(t.x-PAD)*UP, offY=(t.y-PAD)*UP, lim=size4-1;
-  const cl=v=>v<0?0:v>lim?lim:v;
+  const offX=(t.x-pad)*UP, offY=(t.y-pad)*UP;
+  const cx=v=>v<0?0:v>=w4?w4-1:v, cl=v=>v<0?0:v>=h4?h4-1:v;
   const ry0=cl(wy.start[y0]-offY), ry1=cl(wy.start[y1-1]+wy.cnt-1-offY), rows=ry1-ry0+1;
   const tmp=new Float32Array(rows*nx*3);
   for(let i=0;i<nx;i++){
     const s=wx.start[x0+i]-offX, wb=(x0+i)*wx.cnt;
     for(let k=0;k<wx.cnt;k++){
       const q=wx.w[wb+k]; if(q<1e-6&&q>-1e-6) continue;
-      let a=(ry0*size4+cl(s+k))*3, o=i*3;
-      for(let y=0;y<rows;y++,a+=size4*3,o+=nx*3){ tmp[o]+=tile[a]*q; tmp[o+1]+=tile[a+1]*q; tmp[o+2]+=tile[a+2]*q; }
+      let a=(ry0*w4+cx(s+k))*3, o=i*3;
+      for(let y=0;y<rows;y++,a+=w4*3,o+=nx*3){ tmp[o]+=tile[a]*q; tmp[o+1]+=tile[a+1]*q; tmp[o+2]+=tile[a+2]*q; }
     }
   }
   const line=new Float32Array(nx*3);
@@ -87,9 +90,9 @@ function pasteTile(tile,size4,t,wx,wy,dst,oW,oH){
   }
 }
 // 結果の健全性チェック: タイル中心部の平均色が入力とかけ離れていたらGPU側の計算異常とみなす
-function looksBroken(inp,size,out,size4){
-  const m=(a,n)=>{ const q=n>>2, s=[0,0,0]; let c=0; for(let y=q;y<n-q;y+=3) for(let x=q;x<n-q;x+=3){ const o=(y*n+x)*3; s[0]+=a[o]; s[1]+=a[o+1]; s[2]+=a[o+2]; c++; } return s.map(v=>v/c); };
-  const a=m(inp,size), b=m(out,size4);
+function looksBroken(inp,w,h,out){
+  const m=(a,w,h)=>{ const s=[0,0,0]; let c=0; for(let y=h>>2;y<h-(h>>2);y+=3) for(let x=w>>2;x<w-(w>>2);x+=3){ const o=(y*w+x)*3; s[0]+=a[o]; s[1]+=a[o+1]; s[2]+=a[o+2]; c++; } return s.map(v=>v/c); };
+  const a=m(inp,w,h), b=m(out,w*UP,h*UP);
   return b.some((v,i)=>!isFinite(v)||Math.abs(v-a[i])>.15);
 }
 
@@ -135,24 +138,33 @@ function buildNet(tf,{w,convs}){
 async function upscale(o){
   const tf=root.tf, {src,W,H,oW,oH}=o, lv=LEVELS[o.level]||LEVELS[0];
   const net=buildNet(tf,await getWeights(o.kind,lv.mix,o.base||''));
+  const pad=MODELS[o.kind==='anime'?'anime':'general'].pad;
+  let cur=null, next=null;
   try{
-    // 小さな画像はタイルも小さくする（余白の計算を省く）。サイズを固定しシェーダーの再生成を避ける。
-    const core=Math.min(o.core,Math.max(32,Math.ceil(Math.max(W,H)/16)*16)), size=core+PAD*2, size4=size*UP;
-    const tiles=planTiles(W,H,core), dst=new Uint8ClampedArray(oW*oH*4);
-    const wx=axisWeights(W*UP,oW), wy=axisWeights(H*UP,oH), t0=performance.now();
-    let done=0;
-    for(let i=0;i<tiles.length;i++){
+    const {tiles,cw,ch}=planTiles(W,H,o.core), tw=cw+pad*2, th=ch+pad*2, n=tiles.length;
+    const dst=new Uint8ClampedArray(oW*oH*4), wx=axisWeights(W*UP,oW), wy=axisWeights(H*UP,oH), t0=performance.now();
+    const launch=t=>{
+      const inp=cutTile(src,W,H,t.x,t.y,tw,th,pad), x=tf.tensor4d(inp,[1,th,tw,3]);
+      let y; try{ y=net.run(x,lv.bp); }finally{ x.dispose(); }
+      return {t,inp,data:y.data().finally(()=>y.dispose())};
+    };
+    let done=0; next=launch(tiles[0]);
+    for(let i=0;i<n;i++){
       if(o.signal&&o.signal.aborted) throw new DOMException('中止しました','AbortError');
-      const t=tiles[i], inp=cutTile(src,W,H,t.x,t.y,size);
-      const x=tf.tensor4d(inp,[1,size,size,3]), y=net.run(x,lv.bp);
-      let out; try{ out=await y.data(); } finally{ x.dispose(); y.dispose(); }
-      if(looksBroken(inp,size,out,size4)) throw new Error('GPUの計算結果が正しくありません');
-      pasteTile(out,size4,t,wx,wy,dst,oW,oH);
+      // 次のタイルを先にGPUへ渡しておき、貼り合わせ(CPU)の間もGPUを休ませない
+      cur=next; next=null; if(i>0&&i+1<n) next=launch(tiles[i+1]);
+      const out=await cur.data, t=cur.t;
+      if(looksBroken(cur.inp,tw,th,out)) throw new Error('GPUの計算結果が正しくありません');
+      pasteTile(out,tw*UP,th*UP,pad,t,wx,wy,dst,oW,oH);
       done+=t.w*t.h;
-      o.onTile&&o.onTile(done,W*H,performance.now()-t0,i,tiles.length);
+      o.onTile&&o.onTile(done,W*H,performance.now()-t0,i,n);
+      if(i===0&&n>1) next=launch(tiles[1]);   // 1枚目は準備時間の計測と動作確認のため単独で流す
     }
     return dst;
-  } finally{ net.dispose(); }
+  } finally{
+    await Promise.allSettled([cur,next].map(j=>j&&j.data));   // 途中で止めた時も、計算中のGPUメモリを解放してから終わる
+    net.dispose();
+  }
 }
-root.AIEngine={upscale,MODELS,LEVELS,PAD,UP,_t:{decodeF16,weightCount,planTiles,mirror,cutTile,axisWeights,outRange,pasteTile,looksBroken}};
+root.AIEngine={upscale,MODELS,LEVELS,UP,_t:{decodeF16,weightCount,planTiles,mirror,cutTile,axisWeights,outRange,pasteTile,looksBroken}};
 })(typeof self!=='undefined'?self:globalThis);
